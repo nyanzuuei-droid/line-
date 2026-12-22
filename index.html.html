@@ -1,0 +1,2167 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>深夜3時の怪異LINE Ver.5（真エンド実装版）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    input {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    body {
+      font-family: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #06070a;
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* スマホ本体フレーム（最大幅430px・100dvh対応） */
+    #phone-frame {
+      width: 100%;
+      max-width: 430px;
+      height: 100dvh;
+      max-height: 920px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background-color: #7494c0;
+      transition: background-color 1.2s ease, filter 0.5s ease;
+    }
+
+    @media (min-width: 450px) {
+      #phone-frame {
+        height: 94dvh;
+        border-radius: 32px;
+        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9), 0 0 0 8px #1e2128;
+      }
+    }
+
+    /* ターン進行による背景の暗転 */
+    #phone-frame.stage-0 { background-color: #7494c0; }
+    #phone-frame.stage-1 { background-color: #5d789e; }
+    #phone-frame.stage-2 { background-color: #465a78; }
+    #phone-frame.stage-3 { background-color: #303d52; }
+    #phone-frame.stage-4 { background-color: #212536; }
+    #phone-frame.stage-5 { background-color: #1c1321; }
+    #phone-frame.stage-6 { background-color: #1a080c; }
+    #phone-frame.stage-true { background-color: #0a0305; }
+    #phone-frame.stage-clear { background-color: #7dd3fc; }
+
+    /* トーク吹き出し */
+    .bubble-left {
+      position: relative;
+      background: #ffffff;
+      color: #111827;
+      border-radius: 16px;
+      border-top-left-radius: 4px;
+    }
+    .bubble-right {
+      position: relative;
+      background: #8de055;
+      color: #111827;
+      border-radius: 16px;
+      border-top-right-radius: 4px;
+    }
+    .bubble-spam {
+      background: #7f1d1d !important;
+      color: #fef2f2 !important;
+      border: 1px solid #ef4444;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+    .bubble-self {
+      background: #18181b !important;
+      color: #f4f4f5 !important;
+      border: 1px solid #dc2626;
+    }
+
+    /* スクロールバー非表示 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* 走査線ノイズ */
+    .scanlines {
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.16),
+        rgba(0, 0, 0, 0.16) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+    }
+
+    /* 金色称号バッジの輝き */
+    @keyframes goldShimmer {
+      0% { background-position: -200% center; }
+      100% { background-position: 200% center; }
+    }
+    .gold-badge {
+      background: linear-gradient(110deg, #92400e 0%, #f59e0b 25%, #fef08a 50%, #f59e0b 75%, #92400e 100%);
+      background-size: 200% auto;
+      animation: goldShimmer 3.5s linear infinite;
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.45);
+    }
+
+    /* 隠しルートボタンの赤ノイズグリッチ */
+    @keyframes secretGlitch {
+      0%, 92%, 100% { transform: translate(0, 0); box-shadow: 0 0 15px rgba(220, 38, 38, 0.55); }
+      94% { transform: translate(-2px, 1px) skewX(-2deg); box-shadow: 0 0 24px rgba(239, 68, 68, 0.9); }
+      96% { transform: translate(2px, -1px) skewX(2deg); }
+      98% { transform: translate(-1px, 0); }
+    }
+    .secret-route-btn {
+      animation: secretGlitch 2.6s infinite;
+      background: linear-gradient(135deg, #2a0408 0%, #7f1d1d 50%, #1a0205 100%);
+    }
+
+    /* グリッチ・揺れ・フラッシュ演出 */
+    @keyframes glitchSkew {
+      0% { transform: translate(0, 0) skew(0deg); filter: hue-rotate(0deg); }
+      25% { transform: translate(-2px, 1px) skew(-2deg); filter: hue-rotate(20deg); }
+      50% { transform: translate(2px, -1px) skew(2deg); filter: contrast(1.4); }
+      75% { transform: translate(-1px, 0) skew(-1deg); }
+      100% { transform: translate(0, 0) skew(0deg); filter: hue-rotate(0deg); }
+    }
+    .glitch-light {
+      animation: glitchSkew 0.28s infinite;
+    }
+
+    @keyframes hardShake {
+      0%, 100% { transform: translate(0, 0); }
+      10% { transform: translate(-12px, -6px) rotate(-2deg); }
+      20% { transform: translate(12px, 6px) rotate(2deg); }
+      30% { transform: translate(-14px, 4px) rotate(-1.5deg); }
+      40% { transform: translate(14px, -4px) rotate(1.5deg); }
+      50% { transform: translate(-10px, 8px); }
+      60% { transform: translate(10px, -8px); }
+      70% { transform: translate(-6px, 3px); }
+      80% { transform: translate(6px, -3px); }
+      90% { transform: translate(-3px, 2px); }
+    }
+    .animate-hard-shake {
+      animation: hardShake 0.24s linear infinite;
+    }
+
+    @keyframes redFlash {
+      0%, 100% { opacity: 0; }
+      15%, 45%, 75% { opacity: 0.78; }
+      30%, 60% { opacity: 0.18; }
+    }
+    .animate-red-flash {
+      animation: redFlash 0.5s ease-in-out infinite;
+    }
+
+    @keyframes strobeFlash {
+      0% { background-color: #000000; filter: invert(0); }
+      20% { background-color: #dc2626; filter: contrast(2.2); }
+      40% { background-color: #ffffff; filter: invert(1); }
+      60% { background-color: #000000; filter: contrast(1.8); }
+      80% { background-color: #991b1b; filter: invert(0); }
+      100% { background-color: #000000; }
+    }
+    .animate-strobe {
+      animation: strobeFlash 0.15s steps(1) infinite;
+    }
+
+    @keyframes callVibrate {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-2px, 1px); }
+      50% { transform: translate(2px, -1px); }
+      75% { transform: translate(-1px, -1px); }
+    }
+    .animate-vibrate {
+      animation: callVibrate 0.11s linear infinite;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .msg-pop {
+      animation: popIn 0.2s ease-out forwards;
+    }
+
+    /* 真エンドの朝焼けグラデーション */
+    .sunrise-bg {
+      background: linear-gradient(180deg, #0284c7 0%, #38bdf8 32%, #bae6fd 58%, #fde68a 82%, #fb923c 100%);
+    }
+
+    /* 真エンドの最後の余韻（ほんの一瞬だけ表示） */
+    @keyframes whisperFade {
+      0% { opacity: 0; }
+      25% { opacity: 0.9; }
+      75% { opacity: 0.9; }
+      100% { opacity: 0; }
+    }
+    .whisper-flash {
+      animation: whisperFade 1.8s ease-in-out forwards;
+    }
+
+    .choice-btn {
+      transition: transform 0.08s ease, background-color 0.15s ease;
+    }
+    .choice-btn:active {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- スマホ画面コンテナ -->
+  <div id="phone-frame" class="stage-0">
+
+    <!-- 走査線ノイズレイヤー -->
+    <div id="noise-overlay" class="scanlines absolute inset-0 z-30 opacity-0 transition-opacity duration-700 pointer-events-none"></div>
+
+    <!-- 赤フラッシュレイヤー -->
+    <div id="flash-overlay" class="hidden absolute inset-0 z-40 bg-red-600 mix-blend-multiply pointer-events-none"></div>
+
+    <!-- ブラックアウト用レイヤー（真エンド遷移用） -->
+    <div id="blackout-overlay" class="hidden absolute inset-0 z-50 bg-black pointer-events-none transition-opacity duration-700 opacity-0"></div>
+
+    <!-- ==================== ホラー演出A：リアル着信画面 ==================== -->
+    <div id="call-overlay" class="hidden absolute inset-0 z-50 bg-slate-950 text-white flex flex-col justify-between items-center py-14 px-8">
+      <div class="text-center space-y-3 mt-4 animate-vibrate">
+        <div class="text-xs font-bold tracking-widest text-red-400 animate-pulse">音声通話着信中...</div>
+        <div id="call-avatar" class="w-24 h-24 mx-auto rounded-full bg-red-950/80 border-2 border-red-500/60 flex items-center justify-center text-5xl shadow-[0_0_30px_rgba(220,38,38,0.5)]">
+          👁️
+        </div>
+        <h2 id="call-caller" class="text-2xl font-black tracking-wide">非通知（後ろにいるよ）</h2>
+        <p class="text-xs text-slate-400">090-XXXX-XXXX</p>
+      </div>
+
+      <div class="w-full flex items-center justify-around mb-6">
+        <button id="call-decline-btn" class="flex flex-col items-center gap-2 cursor-pointer group">
+          <div id="call-decline-circle" class="w-16 h-16 rounded-full bg-red-600 group-active:scale-95 flex items-center justify-center text-2xl shadow-lg shadow-red-900/60 transition">
+            📵
+          </div>
+          <span id="call-decline-label" class="text-xs font-bold text-slate-300">拒否</span>
+        </button>
+
+        <button id="call-accept-btn" class="flex flex-col items-center gap-2 cursor-pointer group">
+          <div class="w-16 h-16 rounded-full bg-emerald-500 group-active:scale-95 flex items-center justify-center text-2xl shadow-lg shadow-emerald-900/60 transition animate-bounce">
+            📞
+          </div>
+          <span id="call-accept-label" class="text-xs font-bold text-slate-300">出る</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== ホラー演出B：SVGびっくりフラッシュ ==================== -->
+    <div id="jumpscare-overlay" class="hidden absolute inset-0 z-50 bg-black flex flex-col items-center justify-center overflow-hidden">
+      <div id="jumpscare-svg-container" class="w-full h-full flex items-center justify-center p-4"></div>
+      <div id="jumpscare-text" class="absolute bottom-16 text-red-600 font-black text-3xl tracking-widest drop-shadow-[0_0_12px_rgba(255,0,0,0.9)]">
+        見つけた
+      </div>
+    </div>
+
+    <!-- ==================== 1. ステータスバー＆トークヘッダー ==================== -->
+    <header id="app-header" class="z-20 bg-slate-900/90 text-white backdrop-blur-sm border-b border-white/10">
+      <div class="flex items-center justify-between px-5 pt-2 pb-1 text-[11px] font-bold tracking-wider opacity-90">
+        <span id="status-time">03:00</span>
+        <div class="flex items-center gap-2">
+          <span class="text-[10px]">4G</span>
+          <div class="flex items-center gap-1">
+            <span id="status-battery-text">20%</span>
+            <div class="w-5 h-2.5 border border-white/80 rounded-[3px] p-[1px] flex items-center">
+              <div id="status-battery-bar" class="h-full bg-red-500 rounded-[1px]" style="width: 20%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between px-3 py-2.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="back-btn" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 text-xl font-bold leading-none shrink-0 cursor-pointer" title="タイトルへ戻る">
+            ‹
+          </button>
+          <div class="flex items-center gap-2 min-w-0">
+            <div id="header-avatar" class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-base border border-white/20 overflow-hidden shrink-0">
+              👤
+            </div>
+            <div class="min-w-0">
+              <div id="partner-name" class="font-bold text-sm leading-tight truncate">トーク</div>
+              <div id="partner-status" class="text-[10px] text-emerald-400 font-medium truncate">オンライン</div>
+            </div>
+          </div>
+        </div>
+
+        <button id="sound-toggle" class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15 transition shrink-0 cursor-pointer">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-text">ON</span>
+        </button>
+      </div>
+
+      <!-- 制限時間バー -->
+      <div id="timer-container" class="hidden w-full bg-slate-800 h-2 relative overflow-hidden">
+        <div id="timer-bar" class="h-full bg-emerald-400 transition-none" style="width: 100%;"></div>
+      </div>
+    </header>
+
+    <!-- ==================== 2. タイトル画面 ==================== -->
+    <section id="title-screen" class="absolute inset-0 z-30 bg-slate-950 text-white flex flex-col justify-between p-4 sm:p-5 overflow-y-auto no-scrollbar">
+      <div class="space-y-3.5 pt-2">
+
+        <!-- 真エンドクリア後の金色特別称号バッジ -->
+        <div id="true-title-badge" class="hidden gold-badge text-slate-950 rounded-xl px-3 py-2 text-center font-black text-xs tracking-tight border border-yellow-200">
+          👑 怪異を既読無視せず朝を迎えた者（完全制覇）
+        </div>
+
+        <!-- タイトルロゴ（5回連続タップで開発者テストモード） -->
+        <div class="text-center">
+          <div class="inline-block px-2.5 py-0.5 rounded-full bg-red-950/90 text-red-400 border border-red-800 text-[10px] font-bold tracking-widest mb-1.5">
+            ⚠ 日常×クソゲー×ホラー Ver.5 ⚠
+          </div>
+          <h1 id="title-logo" class="text-2xl sm:text-3xl font-black tracking-tight leading-snug cursor-pointer select-none">
+            深夜3時の<span class="text-red-500">怪異LINE</span>
+          </h1>
+          <p class="text-[11px] font-bold text-slate-400 mt-0.5">
+            〜 既読スルーしたら即死・全6ルート＋隠し真エンド 〜
+          </p>
+        </div>
+
+        <!-- 主人公の名前入力＆彼女/彼氏自動判定トグル -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="player-name-input" class="text-[11px] font-bold text-emerald-400">
+              主人公の名前（空欄なら「キミ」）
+            </label>
+            <button id="sound-toggle-title" class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 cursor-pointer">
+              🔊 音ON
+            </button>
+          </div>
+          <input
+            id="player-name-input"
+            type="text"
+            maxlength="8"
+            value="ユウト"
+            placeholder="例：ユウト / ミサキ"
+            class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm font-bold focus:outline-none focus:border-emerald-400 placeholder-slate-600"
+          />
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <span class="text-[10px] font-bold text-slate-400">
+              恋人ルート相手（名前から自動判定）
+            </span>
+            <div class="flex bg-slate-950 rounded-lg p-0.5 border border-slate-800">
+              <button id="partner-gf-btn" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer bg-pink-600 text-white">
+                彼女
+              </button>
+              <button id="partner-bf-btn" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer text-slate-400">
+                彼氏
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ランダム開始ボタン -->
+        <button id="random-start-btn" class="choice-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-green-600 text-white font-black text-base tracking-wide shadow-lg shadow-emerald-900/50 cursor-pointer">
+          🎲 ランダムで始める（未クリア優先）
+        </button>
+
+        <!-- ルート一覧パネル（全6ルート） -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-slate-200">📖 ストーリー一覧</span>
+            <span id="route-progress-text" class="text-[11px] font-bold text-emerald-400">クリア済み 0 / 6</span>
+          </div>
+          <div id="route-list-grid" class="grid grid-cols-2 gap-1.5">
+            <!-- JSで6ルート描画 -->
+          </div>
+
+          <!-- 全6ルート制覇後に出現する隠しルートボタン -->
+          <button id="secret-route-btn" class="hidden secret-route-btn choice-btn w-full mt-2 py-3 px-3 rounded-xl border border-red-500/80 text-red-100 font-black text-xs text-center cursor-pointer">
+            👁️ 【極秘】深夜3:59 自分自身からのトーク（真エンド）
+          </button>
+        </div>
+
+        <!-- 死因コレクションボタン -->
+        <button id="open-collection-btn" class="choice-btn w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-400 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer">
+          <span>💀 死因コレクションを見る</span>
+          <span id="title-death-count" class="px-2 py-0.5 rounded-full bg-slate-950 text-[10px] text-slate-300">0 / 0</span>
+        </button>
+      </div>
+
+      <p class="text-[10px] text-slate-500 text-center pt-3 pb-1">
+        ※音あり推奨／ホラー・着信音・フラッシュ演出あり
+      </p>
+    </section>
+
+    <!-- ==================== 3. トーク画面本体 ==================== -->
+    <main id="chat-scroll" class="flex-1 overflow-y-auto no-scrollbar px-3.5 py-4 space-y-3 relative z-10">
+      <div class="flex justify-center">
+        <span id="chat-date-badge" class="px-3 py-0.5 rounded-full bg-black/25 text-white/90 text-[11px] font-medium">
+          今日 03:00
+        </span>
+      </div>
+      <div id="chat-messages" class="space-y-3 pb-4"></div>
+    </main>
+
+    <!-- ==================== 4. 下部：返信選択肢エリア ==================== -->
+    <footer id="choices-area" class="z-20 bg-slate-900/95 border-t border-white/10 p-3 pb-5 space-y-2">
+      <div class="flex items-center justify-between text-[11px] font-bold text-slate-400 px-1">
+        <span id="turn-indicator">第 1 / 7 ターン</span>
+        <span id="time-text" class="text-emerald-400 tabular-nums">残り 11.0秒</span>
+      </div>
+      <div id="choices-list" class="space-y-2"></div>
+    </footer>
+
+    <!-- ==================== 5. リザルト画面（通常バッド／ルートクリア） ==================== -->
+    <section id="result-screen" class="hidden absolute inset-0 z-50 bg-slate-950/95 text-white flex flex-col justify-between p-5 text-center overflow-y-auto no-scrollbar">
+      <div class="my-auto space-y-3.5 py-1">
+        <div id="result-badge" class="inline-block px-4 py-1 rounded-full text-xs font-black tracking-widest">
+          BAD END
+        </div>
+
+        <div>
+          <div id="result-emoji" class="text-5xl mb-1.5">💀</div>
+          <div class="text-xs font-bold text-slate-400 mb-0.5" id="result-subtitle">あなたの死因</div>
+          <h2 id="result-title" class="text-2xl font-black leading-tight text-red-500">
+            既読スルーで玄関凸
+          </h2>
+          <span id="result-new-badge" class="hidden inline-block mt-1.5 px-2.5 py-0.5 rounded bg-yellow-400 text-black text-[10px] font-black">
+            NEW! 死因コレクション登録
+          </span>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 text-left text-xs sm:text-sm text-slate-300 leading-relaxed">
+          <p id="result-desc"></p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[10px] text-slate-400 font-bold">ルート進行</div>
+            <div id="result-turns" class="text-lg font-black text-white mt-0.5">0 / 7</div>
+          </div>
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[10px] text-slate-400 font-bold">クリア済みルート</div>
+            <div id="result-route-count" class="text-lg font-black text-emerald-400 mt-0.5">0 / 6</div>
+          </div>
+        </div>
+
+        <!-- 全6ルート制覇直後のサプライズ通知 -->
+        <div id="secret-unlock-notice" class="hidden bg-red-950/80 border border-red-500 rounded-xl p-3 text-xs font-black text-red-200 animate-pulse">
+          👁️ 全6ルート制覇！タイトル画面に【極秘ルート】が出現しました…
+        </div>
+
+        <div class="space-y-2 pt-1">
+          <button id="share-x-btn" class="choice-btn w-full py-3 rounded-xl bg-white text-black font-black text-sm flex items-center justify-center gap-2 hover:bg-slate-200 cursor-pointer">
+            <span class="text-base">𝕏</span>
+            <span>Xで結果をシェアする</span>
+          </button>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="retry-route-btn" class="choice-btn py-3 rounded-xl bg-gradient-to-r from-red-600 to-rose-700 text-white font-black text-sm shadow-lg cursor-pointer">
+              同じルートを再挑戦
+            </button>
+            <button id="to-title-btn" class="choice-btn py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm border border-slate-700 cursor-pointer">
+              タイトルへ戻る
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 通常バナー広告枠プレースホルダー（リザルト画面最下部のみ） -->
+      <div class="mt-3 flex justify-center shrink-0">
+        <!-- ここに忍者AdMaxの通常バナー（320×50）の <script> タグを貼り付けてください -->
+        <div class="w-[320px] h-[50px] bg-slate-900 border border-dashed border-slate-700 rounded-lg flex items-center justify-center text-[11px] font-bold text-slate-500">
+          広告スペース（通常バナー 320×50）
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 6. 真エンド専用リザルト画面（午前6:00・快晴） ==================== -->
+    <section id="true-end-screen" class="hidden absolute inset-0 z-50 sunrise-bg text-slate-900 flex flex-col justify-between p-5 text-center overflow-y-auto no-scrollbar">
+      <!-- 最後に一瞬だけ浮かぶ余韻テキスト -->
+      <div id="true-whisper" class="hidden absolute inset-0 z-50 bg-black/90 flex items-center justify-center pointer-events-none">
+        <p class="text-red-500 font-black text-xl tracking-widest">でも、また今夜3時にね</p>
+      </div>
+
+      <div class="my-auto space-y-4 py-2">
+        <div class="inline-block px-4 py-1 rounded-full bg-white/80 text-sky-700 font-black text-xs tracking-widest shadow-sm">
+          ☀️ 06:00 ・ 快晴 ☀️
+        </div>
+
+        <div>
+          <div class="text-5xl mb-1.5">🌅📱✨</div>
+          <div class="text-xs font-black text-sky-900/80 tracking-wider">TRUE END</div>
+          <h2 class="text-3xl font-black text-slate-900 drop-shadow-sm mt-0.5">
+            日常への帰還
+          </h2>
+        </div>
+
+        <!-- 特別称号獲得カード -->
+        <div class="gold-badge rounded-2xl p-3.5 text-slate-950 border-2 border-yellow-100 shadow-xl">
+          <div class="text-[10px] font-black uppercase tracking-widest opacity-80">SPECIAL TITLE UNLOCKED</div>
+          <div class="text-sm sm:text-base font-black mt-0.5">
+            👑 怪異を既読無視せず朝を迎えた者
+          </div>
+          <div class="text-[10px] font-bold mt-0.5 opacity-85">（タイトル画面に常時表示されます）</div>
+        </div>
+
+        <!-- 真エンドエピローグ -->
+        <div class="bg-white/85 backdrop-blur-sm border border-white rounded-2xl p-4 text-left text-xs sm:text-sm text-slate-800 leading-relaxed shadow-md">
+          <p id="true-end-desc"></p>
+        </div>
+
+        <div class="space-y-2.5 pt-1">
+          <button id="share-true-x-btn" class="choice-btn w-full py-3.5 rounded-xl bg-slate-950 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer">
+            <span class="text-base">𝕏</span>
+            <span>完全制覇をXで自慢する（ネタバレなし）</span>
+          </button>
+
+          <button id="true-to-title-btn" class="choice-btn w-full py-3 rounded-xl bg-white/90 hover:bg-white text-slate-900 font-black text-sm shadow cursor-pointer">
+            タイトルへ戻る（特別称号を確認）
+          </button>
+        </div>
+      </div>
+
+      <!-- 通常バナー広告枠プレースホルダー（真エンド画面最下部のみ） -->
+      <div class="mt-3 flex justify-center shrink-0">
+        <!-- ここに忍者AdMaxの通常バナー（320×50）の <script> タグを貼り付けてください -->
+        <div class="w-[320px] h-[50px] bg-white/70 border border-dashed border-slate-400 rounded-lg flex items-center justify-center text-[11px] font-bold text-slate-600">
+          広告スペース（通常バナー 320×50）
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 7. 死因コレクション閲覧モーダル ==================== -->
+    <div id="collection-modal" class="hidden absolute inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-h-[82dvh] bg-slate-900 border border-slate-700 rounded-2xl flex flex-col overflow-hidden text-white shadow-2xl">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+          <div>
+            <h3 class="font-black text-sm text-amber-400">💀 死因コレクション</h3>
+            <p id="modal-death-progress" class="text-[11px] text-slate-400">収集済み：0 / 0</p>
+          </div>
+          <button id="close-collection-btn" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 font-bold text-sm cursor-pointer">✕</button>
+        </div>
+        <div id="modal-collection-list" class="flex-1 overflow-y-auto p-3 space-y-1.5 text-xs">
+          <!-- JSで描画 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 8. 開発者テスト用確認モーダル（ロゴ5回タップ） ==================== -->
+    <div id="dev-modal" class="hidden absolute inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-5">
+      <div class="w-full bg-slate-900 border border-emerald-500/60 rounded-2xl p-4 text-white space-y-3 shadow-2xl">
+        <div class="text-xs font-black text-emerald-400 tracking-wider">🛠 開発者テストモード</div>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          動作確認用に、全6ルートをクリア済み状態（隠し真エンド解放状態）に切り替えますか？
+        </p>
+        <div class="space-y-2 pt-1">
+          <button id="dev-unlock-all-btn" class="choice-btn w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-black text-xs cursor-pointer">
+            全6ルートをクリア済みにする（真エンド解放）
+          </button>
+          <button id="dev-reset-all-btn" class="choice-btn w-full py-2.5 rounded-xl bg-red-900/80 hover:bg-red-800 border border-red-700 font-bold text-xs cursor-pointer">
+            セーブデータをすべて初期化する
+          </button>
+          <button id="dev-close-btn" class="choice-btn w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-xs text-slate-300 cursor-pointer">
+            キャンセル
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    /**
+     * ============================================================
+     *  深夜3時の怪異LINE Ver.5（真エンド実装版）
+     *  全6ルート×7ターン ＋ 隠し真エンド×5ターン ＋ 3種ホラー演出
+     * ============================================================
+     */
+
+    // --- 1. ストレージキー＆定数 ---
+    const STORAGE_KEYS = {
+      CLEARED_ROUTES: 'midnight_line_v5_cleared_routes',
+      DEATHS: 'midnight_line_v5_deaths',
+      TRUE_CLEAR: 'midnight_line_v5_true_clear'
+    };
+
+    const TURN_TIMES_7 = [
+      { time: '03:00', bat: 20, limit: 12.0 },
+      { time: '03:10', bat: 17, limit: 11.5 },
+      { time: '03:20', bat: 14, limit: 11.0 },
+      { time: '03:30', bat: 11, limit: 10.5 },
+      { time: '03:40', bat: 8,  limit: 10.0 },
+      { time: '03:50', bat: 5,  limit: 9.5 },
+      { time: '03:58', bat: 2,  limit: 9.0 }
+    ];
+
+    const TURN_TIMES_TRUE = [
+      { time: '03:59', bat: 1, limit: 12.0 },
+      { time: '03:59', bat: 1, limit: 11.0 },
+      { time: '03:59', bat: 1, limit: 10.5 },
+      { time: '03:59', bat: 1, limit: 10.0 },
+      { time: '03:59', bat: 1, limit: 9.5 }
+    ];
+
+    // --- 2. 全6ルート×7ターン 連続ストーリー定義 ---
+    // プレースホルダ: {name} = 主人公名, {partner} = 彼女/彼氏名
+    const ROUTES = [
+      // ==================== ルート1：お母さんルート ====================
+      {
+        id: 'mom',
+        title: 'お母さんルート',
+        shortTitle: 'お母さん',
+        avatar: '👩',
+        partnerName: 'お母さん',
+        clearDesc: '午前4:00。玄関のチェーンが外れる音はなかった。朝になって実家に電話すると、母は「昨日は22時に寝たわよ？」と笑っていた…。',
+        turns: [
+          {
+            incoming: '{name}、こんな時間まで起きてるの？ちゃんと布団入って寝なさいよ。',
+            choices: [
+              { text: 'ごめん、レポート終わったらすぐ寝るよ！', type: 'safe', reply: '無理しちゃダメよ。温かいお茶でも飲みなさい。' },
+              { id: 'mom_1_h', text: 'なんで起きてるの分かったの？', type: 'horror', effect: 'jumpscare', deathTitle: '窓の外の母と目が合った', deathEmoji: '🪟', deathDesc: '問いかけた瞬間、カーテンの隙間からスマホを構えた「母」の顔が覗き込んでいることに気づいた。' },
+              { id: 'mom_1_k', text: '反抗期なので既読だけつけます', type: 'kuso', effect: 'spam', deathTitle: '深夜の反抗期で物理的にお説教', deathEmoji: '💢', deathDesc: '怪異に反抗期をぶつけた結果、画面が説教で埋まり部屋のドアが勢いよく開いた。', spam: ['誰に向かって口きいてるの', '{name}！', '今すぐ開けなさい', 'スマホ没収します'] }
+            ]
+          },
+          {
+            incoming: 'さっき廊下の電気つけっぱなしだったから消しておいたわよ。',
+            choices: [
+              { text: 'ありがとう！助かったよ〜', type: 'safe', reply: 'まったく、いつも忘れっぽいんだから。' },
+              { id: 'mom_2_h', text: 'え、俺いま一人暮らしなんだけど…', type: 'horror', effect: 'call', callerName: 'お母さん（廊下）', deathTitle: '矛盾を指摘して廊下から着信', deathEmoji: '📞', deathDesc: '「一人暮らし」と送った瞬間、すぐそこの廊下からスマホの着信音とスリッパの足音が響いた。' },
+              { id: 'mom_2_k', text: 'ついでに洗濯物も畳んどいて！', type: 'kuso', effect: 'spam', deathTitle: '怪異に家事を命じて激怒させた', deathEmoji: '🧺', deathDesc: '家事を丸投げした結果、怒り狂った何かがクローゼットから飛び出してきた。', spam: ['自分でやりなさい', '{name}の部屋汚すぎ', '今すぐ片付けるからね', 'あけて'] }
+            ]
+          },
+          {
+            incoming: 'ねえ{name}、今部屋のドアの前なんだけど、中で誰と喋ってるの？',
+            choices: [
+              { text: 'あー、YouTubeの動画流してただけだよ！', type: 'safe', reply: 'あらそう、イヤホンしなさいよ。' },
+              { id: 'mom_3_h', text: '誰もいないよ？ドア開けて確認して', type: 'horror', effect: 'jumpscare', deathTitle: '自らドアを開けて招き入れた', deathEmoji: '🚪', deathDesc: 'ドアが開いた瞬間、そこに立っていたのは「母の声を真似た真っ黒な何か」だった。' },
+              { id: 'mom_3_k', text: '実は彼女（彼氏）呼んでます', type: 'kuso', effect: 'call', callerName: 'お母さん（ドア前）', deathTitle: '嘘のリア充報告で強制面談', deathEmoji: '💔', deathDesc: '「挨拶させなさい！」と着信が鳴り止まず、ドアノブが千切れる勢いで回り始めた。' }
+            ]
+          },
+          {
+            incoming: 'さっきからドアの隙間から見えてるけど、なんで震えてるの？',
+            choices: [
+              { text: 'エアコン効きすぎて寒いだけ！温度上げるね', type: 'safe', reply: '風邪ひくわよ。毛布もう1枚出そうか？' },
+              { id: 'mom_4_h', text: 'ドアの隙間を覗き返す', type: 'horror', effect: 'jumpscare', deathTitle: 'ドアの隙間で真っ赤な目と遭遇', deathEmoji: '👁️', deathDesc: '床に這いつくばって隙間を覗くと、向こう側からも充血した目がびっしり覗いていた。' },
+              { id: 'mom_4_k', text: '武者震いです。今から勉強します', type: 'kuso', effect: 'spam', deathTitle: '深夜の武者震いが怪異にウケなかった', deathEmoji: '🥶', deathDesc: '謎の強がりが完全にスベり、冷え切った空気とともに部屋へ侵入された。', spam: ['嘘つき', '{name}は嘘つき', '震えてるくせに', 'あっためてあげる'] }
+            ]
+          },
+          {
+            incoming: 'ねえ、お母さんの顔ってどんなだったか覚えてる？',
+            choices: [
+              { text: 'もちろん！いつも優しい笑顔でしょ', type: 'safe', reply: 'ふふ、よかった。ちゃんと覚えてるのね。' },
+              { id: 'mom_5_h', text: 'え…急にどうしたの？写真送って', type: 'horror', effect: 'jumpscare', deathTitle: '目も鼻もない自撮り写真が届いた', deathEmoji: '📸', deathDesc: '届いた写真には、のっぺらぼうの顔がスマホの画面いっぱいに映っていた。' },
+              { id: 'mom_5_k', text: 'たしか橋本環奈みたいな顔だったよね', type: 'kuso', effect: 'spam', deathTitle: '露骨なお世辞が逆効果だった', deathEmoji: '✨', deathDesc: '「調子に乗るな」と怪異の逆鱗に触れ、玄関の鍵が勝手に解錠された。', spam: ['ふざけてるの？', 'お母さんをバカにしたね', '今すぐ顔を見せてあげる', '{name}見て見て見て'] }
+            ]
+          },
+          {
+            incoming: '合鍵あったの思い出したわ。今、鍵穴にさしてるからね。',
+            choices: [
+              { text: 'もう寝ちゃったから明日にして！おやすみ！', type: 'safe', reply: '…あら、本当に寝ちゃったの？静かだわ。' },
+              { id: 'mom_6_h', text: 'やめて！入ってこないで！', type: 'horror', effect: 'call', callerName: 'お母さん（鍵開けたよ）', deathTitle: '拒絶した瞬間にガチャリと解錠', deathEmoji: '🔑', deathDesc: '怯えた返信を見た瞬間、ガチャリと鍵が開く音と同時に電話が鳴り響いた。' },
+              { id: 'mom_6_k', text: 'PayPayで5000円くれたら開けます', type: 'kuso', effect: 'spam', deathTitle: '怪異に通行料を請求して破滅', deathEmoji: '💸', deathDesc: '「親から金を巻き上げるのか」と激怒され、ドアごと吹き飛ばされた。', spam: ['お金なんかあげない', '今すぐ入るから', '{name}どこにいるの', '見つけた'] }
+            ]
+          },
+          {
+            incoming: 'もうすぐ4時ね。最後に一言だけ。お母さんのこと、大好き？',
+            choices: [
+              { text: '大好きだよ！明日また電話するね、おやすみ！', type: 'safe', reply: '……うふふ。いい子ね。また明日ね。' },
+              { id: 'mom_7_h', text: 'お前はお母さんじゃない！', type: 'horror', effect: 'jumpscare', deathTitle: '正体を暴いた瞬間に襲われた', deathEmoji: '😱', deathDesc: '「バレちゃった」という声とともに、ドアの向こうから凄まじい勢いで飛びかかってきた。' },
+              { id: 'mom_7_k', text: '好きとか嫌いとか、そういうの恥ずかしいよ', type: 'kuso', effect: 'call', callerName: 'お母さん（照れ屋め）', deathTitle: '思春期ムーブで直接ハグされに来た', deathEmoji: '🤗', deathDesc: '「照れちゃって可愛い」とドアをこじ開けられ、そのまま異空間へ連れ去られた。' }
+            ]
+          }
+        ]
+      },
+
+      // ==================== ルート2：友達（タカシ）ルート ====================
+      {
+        id: 'friend',
+        title: '友達（タカシ）ルート',
+        shortTitle: '友達(タカシ)',
+        avatar: '🧑',
+        partnerName: 'タカシ（大学）',
+        clearDesc: '午前4:00。タカシからの通知はピタリと止んだ。翌朝大学で会うと「昨日スマホ充電切れて寝てたわ」と言われ、背筋が凍った。',
+        turns: [
+          {
+            incoming: 'おい{name}、起きてる？明日の1限のレポート終わった？',
+            choices: [
+              { text: 'まだ半分！お互い頑張ろうな', type: 'safe', reply: 'マジか、俺も今やってるとこ。' },
+              { id: 'fr_1_h', text: 'え、明日土曜日じゃん。授業ないよ？', type: 'horror', effect: 'spam', deathTitle: '曜日のズレを指摘してバグらせた', deathEmoji: '📅', deathDesc: '矛盾を突いた瞬間、タカシの文章が文字化けし、窓ガラスを叩く音が鳴り響いた。', spam: ['あれ？', '今日何曜日？', '{name}の部屋どこだっけ', '今行くわ今行くわ'] },
+              { id: 'fr_1_k', text: '単位なんて気合でどうにかなる', type: 'kuso', effect: 'call', callerName: 'タカシ（留年回避）', deathTitle: '留年フラグを建てて強制勉強会', deathEmoji: '📉', deathDesc: '「お前の部屋で徹夜するわ」と着信が鳴り、窓から何かが這い上がってきた。' }
+            ]
+          },
+          {
+            incoming: 'てか昨日さ、駅前のラーメン屋で会ったとき何で無視したんだよ。',
+            choices: [
+              { text: 'ごめん！イヤホンしてて気づかなかったわ！', type: 'safe', reply: 'あーそういうことか。ならいいわ。' },
+              { id: 'fr_2_h', text: '昨日ずっと家にいたよ。それ俺じゃない', type: 'horror', effect: 'jumpscare', deathTitle: 'ドッペルゲンガーと対面した', deathEmoji: '👥', deathDesc: '「じゃあ今お前の横に立ってるの誰だよ」という返信の直後、視界の端に自分と同じ顔が映った。' },
+              { id: 'fr_2_k', text: 'タカシの奢りじゃないなら話しかけないで', type: 'kuso', effect: 'spam', deathTitle: '奢り要求で友情も命も崩壊', deathEmoji: '🍜', deathDesc: '「ケチすぎ」とブチギレたタカシ（？）が、ラーメンの器を持って玄関に凸してきた。', spam: ['奢らねーよ', 'お前が奢れ', '{name}玄関開けろ', '今すぐ開けろ'] }
+            ]
+          },
+          {
+            incoming: '今お前のアパートの下にいるんだけど、部屋の電気ついてるな。',
+            choices: [
+              { text: 'もうすぐ消して寝るから、お前も早く帰れよ！', type: 'safe', reply: 'おう、分かった。ちょっとだけ涼んで帰るわ。' },
+              { id: 'fr_3_h', text: 'えっ、ベランダから下を見てみる', type: 'horror', effect: 'jumpscare', deathTitle: 'ベランダから見下ろしたら目が合った', deathEmoji: '👀', deathDesc: '下を見下ろした瞬間、首を不自然な角度に曲げたタカシがニヤリと笑い、2階まで跳ね上がってきた。' },
+              { id: 'fr_3_k', text: 'ついでにコンビニでファミチキ買ってきて', type: 'kuso', effect: 'call', callerName: 'タカシ（パシリ拒否）', deathTitle: '怪異をパシらせて逆襲された', deathEmoji: '🍗', deathDesc: '「深夜3時にパシるな」と着信が鳴り、ドアの向こうから凄まじい怒号が聞こえた。' }
+            ]
+          },
+          {
+            incoming: 'なあ、階段上がって2階の廊下まで来たんだけど、お前の部屋どこだっけ？',
+            choices: [
+              { text: 'いや、もう寝るからまた明日大学でな！', type: 'safe', reply: 'ちぇっ、つれないなー。' },
+              { id: 'fr_4_h', text: '203号室だよ、ちょっと待ってて', type: 'horror', effect: 'call', callerName: 'タカシ（203号室前）', deathTitle: '部屋番号を教えてしまい即ピンポン', deathEmoji: '🔔', deathDesc: '送信した0.1秒後にインターホンが連打され、着信音とともにドアが激しく揺れた。' },
+              { id: 'fr_4_k', text: '隣人の部屋をピンポンしてみて', type: 'kuso', effect: 'spam', deathTitle: '隣人トラップが失敗して逆ギレ', deathEmoji: '💢', deathDesc: '「ここじゃねえよ！」とブチギレられ、全室のドアを一斉に叩きながら迫ってきた。', spam: ['ここじゃねえ', '嘘つくな{name}', '見つけたぞ', '開けろ開けろ開けろ'] }
+            ]
+          },
+          {
+            incoming: 'てか{name}、さっきからスマホの画面に反射してる後ろの影、誰？',
+            choices: [
+              { text: 'あーハンガーにかけたコートだよ！紛らわしいよな', type: 'safe', reply: 'なんだコートか。ビビらせんなよｗ' },
+              { id: 'fr_5_h', text: 'え…？（後ろを振り返る）', type: 'horror', effect: 'jumpscare', deathTitle: '振り返った瞬間に捕まった', deathEmoji: '😱', deathDesc: '思わず振り返ると、部屋の隅に立っていた「タカシに似た何か」と鼻先が触れ合った。' },
+              { id: 'fr_5_k', text: '俺のスタンド（守護霊）だよ', type: 'kuso', effect: 'spam', deathTitle: '中二病発言で怪異を困惑させ即死', deathEmoji: '⚡', deathDesc: '「は？」と一瞬止まった後、「じゃあそいつごと連れてくわ」と画面が真っ赤に染まった。', spam: ['は？', '何言ってんだ', 'もういいや', '{name}おわり'] }
+            ]
+          },
+          {
+            incoming: 'なあ{name}。俺、昨日の夜に車に轢かれた気がするんだけど、気のせいかな？',
+            choices: [
+              { text: '変な夢でも見たんだろ！早く帰って寝ろよ！', type: 'safe', reply: 'そっか…夢だよな。なんか体冷たいけど。' },
+              { id: 'fr_6_h', text: 'え、大丈夫！？今すぐ病院行こう！', type: 'horror', effect: 'call', callerName: 'タカシ（血まみれ）', deathTitle: '優しさが仇になり連れ去られた', deathEmoji: '🚑', deathDesc: '「一緒に行ってくれるの？ありがとう」と着信が鳴り、玄関から冷たい風が吹き込んだ。' },
+              { id: 'fr_6_k', text: '異世界転生おめでとう！', type: 'kuso', effect: 'jumpscare', deathTitle: '不謹慎ボケで一緒に異世界へ', deathEmoji: '🚛', deathDesc: '「お前も一緒に転生しようぜ」と画面から手が伸び、そのまま引きずり込まれた。' }
+            ]
+          },
+          {
+            incoming: 'もう4時か。最後にさ、明日も大学で俺と友達でいてくれるよな？',
+            choices: [
+              { text: '当たり前だろ！明日また食堂でメシ食おうな！', type: 'safe', reply: '…へへ、やった。じゃあまた明日な、{name}。' },
+              { id: 'fr_7_h', text: 'ごめん、もう関わらないでくれ…', type: 'horror', effect: 'spam', deathTitle: '絶交宣言で永遠の親友にされた', deathEmoji: '⛓️', deathDesc: '「ずっと一緒だよ」と画面を埋め尽くすメッセージとともに、部屋の明かりが落ちた。', spam: ['ひどいよ{name}', 'ずっと友達でしょ', '逃がさない', 'ずっと一緒だよ'] },
+              { id: 'fr_7_k', text: '単位を分けてくれたら考えてやる', type: 'kuso', effect: 'call', callerName: 'タカシ（単位回収）', deathTitle: '単位と引き換えに魂を回収された', deathEmoji: '📜', deathDesc: '「じゃあ魂と交換な」と不気味な着信が鳴り響き、意識が遠のいた。' }
+            ]
+          }
+        ]
+      },
+
+      // ==================== ルート3：彼女／彼氏ルート ====================
+      {
+        id: 'lover',
+        title: '彼女／彼氏ルート',
+        shortTitle: '恋人ルート',
+        avatar: '💕',
+        partnerName: '{partner}',
+        clearDesc: '午前4:00。息苦しいほどの通知がようやく途切れた。カーテンを少し開けると、誰もいない静かな早朝の道が広がっていた。',
+        turns: [
+          {
+            incoming: 'ねえ{name}、まだ起きてる？眠れなくて声聞きたくなっちゃった💕',
+            choices: [
+              { text: '起きてるよ！明日早いから少しだけね', type: 'safe', reply: 'やった！返信早くてうれしいな。' },
+              { id: 'lv_1_h', text: 'ごめん、今ちょっと別の人と通話中なんだ', type: 'horror', effect: 'spam', deathTitle: '浮気疑惑でヤンデレ怪異が覚醒', deathEmoji: '🔪', deathDesc: '「誰と喋ってるの？」の連打が止まらず、玄関のチャイムが狂ったように鳴り響いた。', spam: ['誰？', '誰と通話してるの？', '{name}浮気？', '今すぐ行くから'] },
+              { id: 'lv_1_k', text: 'ごめん、俺には推しがいるんだ', type: 'kuso', effect: 'call', callerName: '{partner}（激怒）', deathTitle: '推し優先発言で即修羅場', deathEmoji: '💥', deathDesc: '「私（俺）と推しどっちが大事なの」と着信が鳴り響き、そのまま画面が真っ赤に割れた。' }
+            ]
+          },
+          {
+            incoming: 'ねえ、さっき他の異性とLINEしてなかった？通知見えたよ。',
+            choices: [
+              { text: '大学のグループLINEだけだよ！心配しないで', type: 'safe', reply: 'そっか…なら安心した。ごめんね疑って。' },
+              { id: 'lv_2_h', text: 'え、なんでスマホの通知が見えたの？', type: 'horror', effect: 'jumpscare', deathTitle: '天井の隙間からスマホを覗かれていた', deathEmoji: '👁️', deathDesc: '疑問を口にした瞬間、真上から「ここから全部見えてるよ」と囁かれ、目が合った。' },
+              { id: 'lv_2_k', text: '位置情報アプリ消したからね', type: 'kuso', effect: 'call', callerName: '{partner}（位置特定済）', deathTitle: '位置情報オフで逆に直接凸られた', deathEmoji: '📍', deathDesc: '「アプリなくても{name}の場所は分かるよ」と着信。すでにドアの前にいた。' }
+            ]
+          },
+          {
+            incoming: '今、{name}の部屋のカーテン少し開いてるよ。寒いから閉めたほうがいいよ？',
+            choices: [
+              { text: 'あ、ほんとだ！ありがとう、閉めとくね！', type: 'safe', reply: 'うん、風邪ひいたら大変だからね。' },
+              { id: 'lv_3_h', text: '外にいるの！？カーテン全開にしてみる', type: 'horror', effect: 'jumpscare', deathTitle: '窓に張り付く恋人と目が合った', deathEmoji: '🪟', deathDesc: '勢いよくカーテンを開けると、ガラス越しに満面の笑みで手を振る「何か」と目が合った。' },
+              { id: 'lv_3_k', text: '防犯カメラに映ってるから通報するね', type: 'kuso', effect: 'spam', deathTitle: '通報宣言で愛情が暴走した', deathEmoji: '🚓', deathDesc: '「警察より先に私（俺）が着くよ」とメッセージが殺到し、窓が激しく揺れた。', spam: ['ひどい', '通報するの？', 'こんなに好きなのに', '今そっち入るね'] }
+            ]
+          },
+          {
+            incoming: 'ねえ、昨日{name}が着てた服、すごく似合ってたよ。今着てるパジャマも可愛いね。',
+            choices: [
+              { text: 'えへへ、ありがとう！お気に入りなんだ', type: 'safe', reply: 'よかった、また今度お揃いにしようね。' },
+              { id: 'lv_4_h', text: 'なんでパジャマ知ってるの…？気持ち悪いよ', type: 'horror', effect: 'call', callerName: '{partner}（クローゼット）', deathTitle: '拒絶の言葉でクローゼットから着信', deathEmoji: '🚪', deathDesc: '「気持ち悪いって言ったね」と返信が来た直後、部屋のクローゼットの中から着信音が鳴った。' },
+              { id: 'lv_4_k', text: '実は今、全裸でプレイしてます', type: 'kuso', effect: 'spam', deathTitle: '謎の嘘がバレて即終了', deathEmoji: '🚫', deathDesc: '「嘘つかないで、ちゃんと服着てるの見えるよ」と画面が真っ赤に染まり、部屋が暗転した。', spam: ['嘘つき', 'ちゃんと着てるじゃん', '{name}嘘ついたね', 'お仕置きするね'] }
+            ]
+          },
+          {
+            incoming: '私（俺）以外の連絡先、今ここで全部ブロックしてほしいな。いいでしょ？',
+            choices: [
+              { text: '明日会ったときに一緒に整理しよう！約束！', type: 'safe', reply: '…うん、約束だよ。絶対だからね。' },
+              { id: 'lv_5_h', text: 'そういう束縛は無理。別れよう', type: 'horror', effect: 'jumpscare', deathTitle: '別れ話でヤンデレ怪異が限界突破', deathEmoji: '💔', deathDesc: '「別れるなんて許さない」の文字とともに、画面いっぱいに見開かれた目が飛び出してきた。' },
+              { id: 'lv_5_k', text: 'まず君をブロックしてみるね', type: 'kuso', effect: 'spam', deathTitle: '恋人をブロックして物理ログインされた', deathEmoji: '📵', deathDesc: 'ブロックボタンを押した瞬間、玄関の鍵が勝手に開き「直接話しに来たよ」と声が響いた。', spam: ['ブロックした？', '{name}？', '直接話しに来たよ', '開けて開けて開けて'] }
+            ]
+          },
+          {
+            incoming: 'ねえ、もうすぐ玄関に着くから、合鍵で入って隣で寝てもいい？',
+            choices: [
+              { text: '今日はもう寝ちゃうから、明日デートでたくさん会おう！', type: 'safe', reply: '…分かった。明日ずっと一緒にいようね。' },
+              { id: 'lv_6_h', text: '合鍵なんて渡してないはずだけど…', type: 'horror', effect: 'call', callerName: '{partner}（合鍵作ったよ）', deathTitle: '勝手に複製された合鍵で侵入', deathEmoji: '🔑', deathDesc: '「前にこっそり作ったの」と着信が鳴り響き、玄関の鍵が回る音が聞こえた。' },
+              { id: 'lv_6_k', text: '宿泊費1泊5000円いただきます', type: 'kuso', effect: 'spam', deathTitle: '恋人への課金要求でブチギレ', deathEmoji: '💴', deathDesc: '「愛にお金取るの！？」と激怒され、部屋ごと真っ赤な通知に飲み込まれた。', spam: ['お金取るの？', 'ひどい{name}', 'タダで入るから', '今開けるね'] }
+            ]
+          },
+          {
+            incoming: 'もう4時だね。最後に1つだけ。これからもずっと、私（俺）だけを見ててくれる？',
+            choices: [
+              { text: 'もちろん！ずっと大切にするよ、おやすみ！', type: 'safe', reply: '…うれしい。じゃあおやすみ、{name}。また明日ね💕' },
+              { id: 'lv_7_h', text: 'ごめん、ちょっと距離を置きたい', type: 'horror', effect: 'jumpscare', deathTitle: '距離を置こうとして距離ゼロにされた', deathEmoji: '😱', deathDesc: '「距離なんて置かせない」と叫び声のようなノイズが響き、真後ろから抱きつかれた。' },
+              { id: 'lv_7_k', text: '明日の天気次第かな', type: 'kuso', effect: 'call', callerName: '{partner}（天気は嵐）', deathTitle: '適当すぎる返事で嵐を呼んだ', deathEmoji: '⛈️', deathDesc: '「ふざけないで！」と着信音が暴走し、部屋の窓が凄まじい風圧で開け放たれた。' }
+            ]
+          }
+        ]
+      },
+
+      // ==================== ルート4：ウーバーイーツ置き配ルート ====================
+      {
+        id: 'uber',
+        title: 'ウーバーイーツ置き配ルート',
+        shortTitle: 'ウーバー置き配',
+        avatar: '🛵',
+        partnerName: '配達員（置き配）',
+        clearDesc: '午前4:00。配達アプリは「完了」のまま静かになった。朝になって玄関を開けると、そこには何も置かれていなかった…。',
+        turns: [
+          {
+            incoming: '【配達完了】{name}様、ご注文の品を玄関前に置き配いたしました。',
+            choices: [
+              { text: '深夜にありがとうございます！後ほど受け取ります', type: 'safe', reply: '承知いたしました。ご利用ありがとうございます。' },
+              { id: 'ub_1_h', text: 'え、俺なにも注文してないんですけど…', type: 'horror', effect: 'call', callerName: '配達員（確認中）', deathTitle: '覚えのない注文で玄関へ呼び出された', deathEmoji: '📦', deathDesc: '「お名前は{name}様ですよね？今すぐ確認してください」と着信が鳴り止まなくなった。' },
+              { id: 'ub_1_k', text: 'チップ0円で星1レビューつけときますね', type: 'kuso', effect: 'spam', deathTitle: '理不尽な星1評価で配達員が激怒', deathEmoji: '⭐', deathDesc: '理不尽な低評価にブチギレた配達員が、ドアを連打しながら評価の訂正を迫ってきた。', spam: ['なぜ星1なのですか', '理由を教えてください', '{name}様、出てきてください', '今すぐ訂正してください'] }
+            ]
+          },
+          {
+            incoming: 'すみません、先ほど玄関前に置いたのですが、ドアの隙間から「白い手」が伸びて受け取られましたか？',
+            choices: [
+              { text: 'はい、先ほど無事に受け取りました！ありがとうございます', type: 'safe', reply: '左様でしたか！確認が取れて安心いたしました。' },
+              { id: 'ub_2_h', text: 'いや、まだドア開けてないです…', type: 'horror', effect: 'jumpscare', deathTitle: '玄関の中に「受け取った何か」がいた', deathEmoji: '🖐️', deathDesc: '「では、今お宅の玄関にいる方はどなたでしょう？」の直後、廊下の暗がりから手が伸びてきた。' },
+              { id: 'ub_2_k', text: 'それたぶんうちのペットのハンドくんです', type: 'kuso', effect: 'spam', deathTitle: '謎のペット設定で怪異が暴走', deathEmoji: '🐾', deathDesc: '「ペットの登録はございません」と無機質なメッセージが連打され、ドアが開いた。', spam: ['ペット不可物件です', '規約違反です', '{name}様、回収に伺います', 'ドアを開けてください'] }
+            ]
+          },
+          {
+            incoming: '申し訳ございません、商品を1点入れ忘れました。もう1回ドアを開けていただけますか？',
+            choices: [
+              { text: '玄関前に置いておいていただければ大丈夫です！', type: 'safe', reply: '承知いたしました。ドアの前に置かせていただきます。' },
+              { id: 'ub_3_h', text: '分かりました、今ドア開けますね', type: 'horror', effect: 'jumpscare', deathTitle: '入れ忘れの「何か」を直接渡された', deathEmoji: '🛍️', deathDesc: 'ドアを開けると、配達員は空の袋を差し出しながら「中に入ってもよろしいですか？」と首を傾げた。' },
+              { id: 'ub_3_k', text: 'タダにしてくれたら許します', type: 'kuso', effect: 'call', callerName: '配達員（代金回収）', deathTitle: 'クレーマー対応で命を請求された', deathEmoji: '💰', deathDesc: '「では別の形でお支払いいただきます」と不気味な着信音が部屋に響き渡った。' }
+            ]
+          },
+          {
+            incoming: 'ドアの前に置いたのですが、ドアスコープから目が合いましたよね？今すぐお渡しできますよ。',
+            choices: [
+              { text: 'いえ、今お風呂に入っているので置き配でお願いします！', type: 'safe', reply: '失礼いたしました。ではこのまま失礼します。' },
+              { id: 'ub_4_h', text: 'ドアスコープを覗いて確認する', type: 'horror', effect: 'jumpscare', deathTitle: 'ドアスコープいっぱいに充血した目', deathEmoji: '👁️', deathDesc: '覗き込んだ瞬間、レンズのすぐ向こう側に押し当てられた巨大な目と視線が交差した。' },
+              { id: 'ub_4_k', text: 'それ防犯用のダミーの目玉シールです', type: 'kuso', effect: 'spam', deathTitle: 'ダミーシール発言がバレて激怒', deathEmoji: '👀', deathDesc: '「今まばたきしましたよ？」とメッセージが連打され、ドアが激しく叩かれた。', spam: ['まばたきしましたよ', '見てますよね', '{name}様、見えてます', '開けてください'] }
+            ]
+          },
+          {
+            incoming: '【再配達】お料理が冷めてしまいます。今、郵便受けの隙間から覗いております。',
+            choices: [
+              { text: '冷めても大丈夫なので、お疲れ様でした！', type: 'safe', reply: '…左様ですか。温かいうちが美味しいのですが。' },
+              { id: 'ub_5_h', text: '郵便受けを覗き返す', type: 'horror', effect: 'jumpscare', deathTitle: '郵便受けの隙間から手首を掴まれた', deathEmoji: '📬', deathDesc: '郵便受けを覗いた瞬間、中から伸びた冷たい手に顔を掴まれた。' },
+              { id: 'ub_5_k', text: '郵便受けに割り箸を突っ込んで撃退する', type: 'kuso', effect: 'call', callerName: '配達員（割り箸破損）', deathTitle: '割り箸アタックが折れて逆襲された', deathEmoji: '🥢', deathDesc: '割り箸をへし折られた直後、着信音とともに玄関のチェーンが引きちぎられた。' }
+            ]
+          },
+          {
+            incoming: 'あと3歩で{name}様のベッドの横に到着します。ハンコのご用意をお願いいたします。',
+            choices: [
+              { text: 'サイン不要の置き配設定になってますよ！お疲れ様です！', type: 'safe', reply: 'あ、失礼いたしました。非対面設定でしたね。' },
+              { id: 'ub_6_h', text: 'え、部屋の中に入ってるの！？', type: 'horror', effect: 'spam', deathTitle: '3歩の距離を正確に詰められた', deathEmoji: '👣', deathDesc: 'ドス、ドス、ドス…。足音がベッドの横で止まり、耳元で「お届け物です」と囁かれた。', spam: ['1歩', '2歩', '3歩', '{name}様、到着しました'] },
+              { id: 'ub_6_k', text: 'ハンコないのでサインでいいですか？', type: 'kuso', effect: 'call', callerName: '配達員（ベッド横）', deathTitle: 'サインを承諾してベッド横へ降臨', deathEmoji: '✍️', deathDesc: '「ではこちらに血判を」と着信が鳴り響き、暗闇からペンを差し出された。' }
+            ]
+          },
+          {
+            incoming: 'もう午前4時ですね。最後に、本日の配達評価を星5でいただけますでしょうか？',
+            choices: [
+              { text: '星5つけました！深夜にありがとうございました！', type: 'safe', reply: '高評価ありがとうございます！またのご利用を心よりお待ちしております。' },
+              { id: 'ub_7_h', text: '二度と来ないでください（ブロック）', type: 'horror', effect: 'jumpscare', deathTitle: 'ブロックした瞬間に強制再配達', deathEmoji: '🚫', deathDesc: 'ブロックしたはずなのに画面が赤く光り、「評価をいただきに参りました」と飛び出してきた。' },
+              { id: 'ub_7_k', text: '星4.5でお願いします', type: 'kuso', effect: 'spam', deathTitle: '0.5の減点が許されずやり直し', deathEmoji: '⭐', deathDesc: '「なぜ0.5減点なのですか」と画面が埋め尽くされ、玄関のドアが開いた。', spam: ['なぜ星5ではないのですか', '0.5の理由は？', '納得できません', '今すぐ伺います'] }
+            ]
+          }
+        ]
+      },
+
+      // ==================== ルート5：誰かわからない人ルート ====================
+      {
+        id: 'unknown',
+        title: '誰かわからない人ルート',
+        shortTitle: '謎の人物',
+        avatar: '❓',
+        partnerName: '？？？',
+        clearDesc: '午前4:00。謎のアカウントは「退会済みユーザー」に変わった。なぜ自分の名前も部屋も知っていたのか、今も分からない。',
+        turns: [
+          {
+            incoming: 'こんばんは。あ、間違えて追加しちゃいましたか？ごめんなさい。',
+            choices: [
+              { text: 'いえ、大丈夫ですよ！おやすみなさい', type: 'safe', reply: '優しい方ですね。少しだけお話ししてもいいですか？' },
+              { id: 'un_1_h', text: '誰ですか？どうやって俺のID知ったんですか？', type: 'horror', effect: 'call', callerName: '非通知（すぐ近く）', deathTitle: '素性を探った瞬間に非通知着信', deathEmoji: '📞', deathDesc: '問い詰めた直後、非通知の電話が鳴り響き、受話口から自分の部屋と同じ生活音が聞こえた。' },
+              { id: 'un_1_k', text: '投資の勧誘ならお断りします', type: 'kuso', effect: 'spam', deathTitle: '怪異を詐欺師扱いしてブチギレさせた', deathEmoji: '📈', deathDesc: '「詐欺じゃない、本物だよ」と不気味なメッセージが殺到し、画面が真っ赤に染まった。', spam: ['勧誘じゃない', '本物だよ', '今証明してあげる', '窓を見て'] }
+            ]
+          },
+          {
+            incoming: 'ところで、{name}さんって呼んでもいいですか？',
+            choices: [
+              { text: 'ハンドルネームみたいでいいですね、そろそろ寝ますね', type: 'safe', reply: 'ふふ、照れ屋さんですね。' },
+              { id: 'un_2_h', text: 'え、なんで俺の本名知ってるの！？', type: 'horror', effect: 'jumpscare', deathTitle: '動揺を見抜かれ画面の奥から睨まれた', deathEmoji: '👁️', deathDesc: '「知ってるよ、ずっと見てたから」の文字とともに、画面いっぱいに見開いた目が浮かび上がった。' },
+              { id: 'un_2_k', text: 'いいえ、俺はイーロン・マスクです', type: 'kuso', effect: 'spam', deathTitle: '雑な偽名が通じず即終了', deathEmoji: '🚀', deathDesc: '「つまらない嘘ですね」と冷たく返された瞬間、部屋の電気がすべて落ちた。', spam: ['嘘つき', '{name}でしょ', '名前は知ってるよ', '次に行くね'] }
+            ]
+          },
+          {
+            incoming: '今、2階のお部屋ですよね？少しだけ窓が揺れてますよ。',
+            choices: [
+              { text: '今日は風が強いですからね〜。お気をつけて！', type: 'safe', reply: 'そうですね、夜風は冷たいですから。' },
+              { id: 'un_3_h', text: 'ストーカー！？警察呼びますよ！', type: 'horror', effect: 'call', callerName: '非通知（警察より早いよ）', deathTitle: '通報前に部屋の前へ到達された', deathEmoji: '🚨', deathDesc: '「警察が来るまで5分かかりますよね。私はあと3秒です」と着信が鳴り響いた。' },
+              { id: 'un_3_k', text: '残念、ここはタワマンの50階です', type: 'kuso', effect: 'spam', deathTitle: '見栄を張った瞬間に現実を突きつけられた', deathEmoji: '🏢', deathDesc: '「アパートの2階でしょ」と的確に論破され、窓を叩く音が鳴り響いた。', spam: ['見栄張らないで', '2階でしょ', '今窓の外だよ', 'あけて'] }
+            ]
+          },
+          {
+            incoming: '今着ているその部屋着、すごく楽そうでいいですね。',
+            choices: [
+              { text: 'ありがとうございます！パジャマは楽なのが一番ですよね', type: 'safe', reply: 'ええ、リラックスするのが一番です。' },
+              { id: 'un_4_h', text: 'どこに隠しカメラ仕込んだんだ！？', type: 'horror', effect: 'jumpscare', deathTitle: 'カメラではなく「肉眼」で見られていた', deathEmoji: '📸', deathDesc: '「カメラなんかじゃないよ、直接見てるよ」の声とともに、部屋の隅の暗闇が動いた。' },
+              { id: 'un_4_k', text: '全身ハイブランドなので高いですよ', type: 'kuso', effect: 'spam', deathTitle: 'ユニクロの部屋着で見栄を張り即死', deathEmoji: '👕', deathDesc: '「タグ見えてますよ」と画面が真っ赤になり、後ろから襟首を掴まれた。', spam: ['タグ見えてるよ', '嘘ばっかり', '{name}の後ろにいるよ', '振り向いて'] }
+            ]
+          },
+          {
+            incoming: 'ねえ{name}さん、スマホの画面を見るのをやめて、1秒だけ後ろを向いてくれませんか？',
+            choices: [
+              { text: '首を寝違えてて向けないんです、すみません！', type: 'safe', reply: 'あら、それは大変ですね。お大事に。' },
+              { id: 'un_5_h', text: '（恐る恐る後ろを振り返る）', type: 'horror', effect: 'jumpscare', deathTitle: '振り返ってしまい目が合った', deathEmoji: '😱', deathDesc: '言われるがまま振り返ると、真っ黒なシルエットが「やっと目が合った」と笑った。' },
+              { id: 'un_5_k', text: 'インカメラで確認しますね', type: 'kuso', effect: 'jumpscare', deathTitle: 'インカメラに自分の後ろの顔が映った', deathEmoji: '🤳', deathDesc: 'インカメラを起動した瞬間、自分の肩越しにこちらを覗き込む真っ白な顔が映り込んだ。' }
+            ]
+          },
+          {
+            incoming: 'どうしてそんなに冷静なんですか？普通ならもうパニックになってる時間なのに。',
+            choices: [
+              { text: '眠すぎて頭が回ってないだけですよ〜', type: 'safe', reply: 'なるほど…眠気には勝てませんか。' },
+              { id: 'un_6_h', text: 'お前の正体は幽霊だろ！', type: 'horror', effect: 'call', callerName: '？？？', deathTitle: '正体を言い当ててしまい強制終了', deathEmoji: '👻', deathDesc: '「正解。ご褒美に連れて行ってあげる」と歪んだ着信音が鳴り響いた。' },
+              { id: 'un_6_k', text: 'ホラーゲーム実況者なので慣れてます', type: 'kuso', effect: 'spam', deathTitle: '実況者ムーブでガチ演出を食らった', deathEmoji: '🎙️', deathDesc: '「じゃあ特大のサムネ撮らせてあげる」と画面が激しく点滅し、意識が途切れた。', spam: ['じゃあ本番いくね', 'リアクション楽しみ', '{name}いくよ', 'ドッキリ大成功'] }
+            ]
+          },
+          {
+            incoming: 'もう朝4時ですね。楽しい時間をありがとう。最後に、私のこと覚えていてくれますか？',
+            choices: [
+              { text: '忘れませんよ！またいつか。おやすみなさい！', type: 'safe', reply: '……ふふ。嬉しいです。それでは、良い朝を。' },
+              { id: 'un_7_h', text: '今すぐ忘れてブロックします', type: 'horror', effect: 'jumpscare', deathTitle: '忘れることを拒まれ記憶に刻まれた', deathEmoji: '👁️', deathDesc: '「絶対忘れさせない」と叫び声のようなノイズが響き、視界が真っ赤に染まった。' },
+              { id: 'un_7_k', text: 'えっと、どちら様でしたっけ？', type: 'kuso', effect: 'call', callerName: '？？？', deathTitle: '天然ボケで怪異のプライドを粉砕', deathEmoji: '💢', deathDesc: '「最初からやり直そうか」と着信が鳴り響き、時計の針が3:00に巻き戻された。' }
+            ]
+          }
+        ]
+      },
+
+      // ==================== ルート6：グループLINEルート ====================
+      {
+        id: 'group',
+        title: 'グループLINEルート',
+        shortTitle: 'グループLINE',
+        avatar: '👥',
+        partnerName: '大学サークル（5）',
+        isGroup: true,
+        clearDesc: '午前4:00。グループには自分1人だけが残っていた。翌朝見ると、メンバーは全員普通に復活しており「昨夜の記憶がない」と言った。',
+        turns: [
+          {
+            sender: 'ケンジ',
+            senderAvatar: '🧢',
+            groupCount: 5,
+            incoming: 'なあみんな、今このグループに知らない人入ってない？人数1人多くね？',
+            choices: [
+              { text: 'バグじゃない？もう遅いしみんな寝ようぜ！', type: 'safe', reply: 'まあそうかもな…でもなんか気色悪くね？', replySender: 'ユイ', replyAvatar: '🎀' },
+              { id: 'gr_1_h', text: 'メンバー一覧を確認してみる', type: 'horror', effect: 'jumpscare', deathTitle: 'メンバー一覧に自分の顔が2つあった', deathEmoji: '👥', deathDesc: '一覧を開くと、自分のアイコンと名前が2つ並んでおり、片方がこちらを睨んでいた。' },
+              { id: 'gr_1_k', text: '新歓の時期だし誰でも歓迎しようぜ！', type: 'kuso', effect: 'spam', deathTitle: '怪異をサークルに勧誘して全滅', deathEmoji: '🎉', deathDesc: '「入部します」と謎のアカウントが連投を始め、スマホが異常発熱して暗転した。', spam: ['入部します', 'よろしくお願いします', '{name}先輩', '今部屋に行きます'] }
+            ]
+          },
+          {
+            systemMsg: 'ケンジが退出しました',
+            sender: 'ユイ',
+            senderAvatar: '🎀',
+            groupCount: 4,
+            incoming: 'えっ！？ケンジ急に抜けたんだけど！なんか「後ろに誰かいる」って言ってなかった！？',
+            choices: [
+              { text: '寝ぼけて誤タップしたんだよ！明日招待し直そう', type: 'safe', reply: 'そ、そうだよね…ただの誤タップだよね…', replySender: 'ユイ', replyAvatar: '🎀' },
+              { id: 'gr_2_h', text: 'ケンジに今すぐ電話かけてみる！', type: 'horror', effect: 'call', callerName: 'ケンジ（退出済）', deathTitle: '退出したはずのケンジから逆着信', deathEmoji: '📞', deathDesc: 'かける前にケンジから着信。画面には「次は{name}の番だよ」の文字が浮かんでいた。' },
+              { id: 'gr_2_k', text: 'ノリ悪いやつは抜けて正解だな', type: 'kuso', effect: 'spam', deathTitle: '薄情発言でグループの呪いを一身に受けた', deathEmoji: '💀', deathDesc: '発言した瞬間、全員から一斉に「お前も抜けろ」と赤いメッセージが殺到した。', spam: ['ひどい', '{name}も抜ければ？', 'こっち来いよ', '今すぐ来い'] }
+            ]
+          },
+          {
+            systemMsg: 'ユイが退出しました',
+            sender: 'マサト',
+            senderAvatar: '👓',
+            groupCount: 3,
+            incoming: 'おい{name}、ヤバいって！ユイまで消えた！これ絶対なんか呪いのチェーン的なやつだろ！',
+            choices: [
+              { text: '落ち着けマサト！スマホ置いて寝るのが一番だぞ', type: 'safe', reply: 'わ、分かった…俺ももう電源切るわ…', replySender: 'マサト', replyAvatar: '👓' },
+              { id: 'gr_3_h', text: '俺も今すぐこのグループから退出する！', type: 'horror', effect: 'jumpscare', deathTitle: '退出ボタンを押した瞬間に画面が割れた', deathEmoji: '🚪', deathDesc: '「逃げられないよ」の文字とともに、画面いっぱいに見開かれた目が飛び出してきた。' },
+              { id: 'gr_3_k', text: 'これドッキリでしょ？カメラどこ？', type: 'kuso', effect: 'call', callerName: 'ドッキリ実行委員会（？）', deathTitle: 'ドッキリと決めつけてガチ怪異に襲われた', deathEmoji: '🎥', deathDesc: '「カメラはお前の後ろだよ」と着信が鳴り響き、部屋の空気が一気に凍りついた。' }
+            ]
+          },
+          {
+            systemMsg: 'マサトが退出しました',
+            sender: '？？？',
+            senderAvatar: '👁️',
+            groupCount: 2,
+            incoming: 'やっと{name}と2人きりになれたね。みんなうるさかったから消しちゃった。',
+            choices: [
+              { text: '今日はもう解散ってことで！お疲れ様でした！', type: 'safe', reply: 'ふふ、まだ解散じゃないよ。もう少し話そう？', replySender: '？？？', replyAvatar: '👁️' },
+              { id: 'gr_4_h', text: 'みんなをどこにやったんだ！？', type: 'horror', effect: 'spam', deathTitle: '仲間を案じて同じ場所へ送られた', deathEmoji: '🕳️', deathDesc: '「今すぐ会わせてあげる」と赤い文字が連打され、床の下から何かが這い出てきた。', spam: ['会いたい？', 'すぐそこだよ', '{name}も一緒に行こう', 'おいで'] },
+              { id: 'gr_4_k', text: '2人きりとかデートみたいで照れるな', type: 'kuso', effect: 'call', callerName: '？？？（デート開始）', deathTitle: '謎のチャラ発言で強制デートへ', deathEmoji: '💘', deathDesc: '「じゃあ今から迎えに行くね」と着信音が鳴り響き、玄関のドアノブが回り始めた。' }
+            ]
+          },
+          {
+            sender: '？？？',
+            senderAvatar: '👁️',
+            groupCount: 2,
+            incoming: 'ねえ{name}、グループ名を変えてもいい？「{name}のお葬式」にしようか。',
+            choices: [
+              { text: 'いや、縁起悪いから今のままでお願いします！', type: 'safe', reply: 'ちぇっ、ノリ悪いなあ。', replySender: '？？？', replyAvatar: '👁️' },
+              { id: 'gr_5_h', text: 'ふざけるな！今すぐ通報する！', type: 'horror', effect: 'jumpscare', deathTitle: 'グループ名が変更された瞬間に暗転', deathEmoji: '⚰️', deathDesc: '「グループ名が変更されました」の通知と同時に、目の前に黒い影が立ちはだかった。' },
+              { id: 'gr_5_k', text: '「{name}の誕生日会」ならOKです', type: 'kuso', effect: 'spam', deathTitle: '誕生日会と称してロウソクに囲まれた', deathEmoji: '🎂', deathDesc: '「じゃあ命のロウソク吹き消そうね」と連打され、部屋の明かりがフッと消えた。', spam: ['ハッピーバースデー', 'おめでとう{name}', '火を消してね', 'フーーッ'] }
+            ]
+          },
+          {
+            sender: '？？？',
+            senderAvatar: '👁️',
+            groupCount: 2,
+            incoming: '既読が「2」になってるの気づいてる？2人しかいないのに、おかしいよね？',
+            choices: [
+              { text: 'LINEの仕様バグよくあるよね〜。気にしないよ！', type: 'safe', reply: '…本当にそう思ってる？すごい神経だね。', replySender: '？？？', replyAvatar: '👁️' },
+              { id: 'gr_6_h', text: 'え…もう1人誰が読んでるの…？', type: 'horror', effect: 'jumpscare', deathTitle: '肩越しに画面を覗く3人目と目が合った', deathEmoji: '👁️', deathDesc: '「お前のすぐ後ろで一緒に読んでるよ」の声と同時に、耳元に冷たい息がかかった。' },
+              { id: 'gr_6_k', text: '俺のサブ垢も入ってるから大丈夫', type: 'kuso', effect: 'call', callerName: 'サブ垢（？）', deathTitle: '嘘のサブ垢から着信が来て崩壊', deathEmoji: '📱', deathDesc: '存在しないはずの「サブ垢」から着信が鳴り響き、画面がノイズで埋め尽くされた。' }
+            ]
+          },
+          {
+            sender: '？？？',
+            senderAvatar: '👁️',
+            groupCount: 2,
+            incoming: 'もう4時か。最後にお願い。このままグループに残って、明日も遊んでくれる？',
+            choices: [
+              { text: 'またみんなが戻ってきたらね！おやすみ！', type: 'safe', reply: '……分かった。じゃあまたね、{name}。', replySender: '？？？', replyAvatar: '👁️' },
+              { id: 'gr_7_h', text: 'お前を強制退会させる！', type: 'horror', effect: 'spam', deathTitle: '逆に自分が現実世界から強制退会された', deathEmoji: '🚫', deathDesc: '「{name}が現実から退出しました」というシステム通知が鳴り、視界が真っ暗になった。', spam: ['残念', '{name}が退出します', 'さようなら', 'さようなら'] },
+              { id: 'gr_7_k', text: 'サークル費3000円払ってくれたらいいよ', type: 'kuso', effect: 'call', callerName: '？？？（サークル費持参）', deathTitle: '集金した瞬間に直接手渡しに来た', deathEmoji: '💸', deathDesc: '「今玄関に持って来たよ」と着信音が鳴り、ドアが勢いよく開け放たれた。' }
+            ]
+          }
+        ]
+      }
+    ];
+
+    // ==================== 隠し真エンドルート（全5ターン） ====================
+    const TRUE_ROUTE = {
+      id: 'true_end',
+      title: '【極秘】自分自身からのトーク',
+      shortTitle: '真エンド',
+      avatar: 'SELF_EYE', // 専用CSSアイコン
+      partnerName: '{name}（自分自身）',
+      isTrue: true,
+      turns: [
+        {
+          incoming: 'やっと全部のルートを越えたんだね、{name}。今までお疲れ様。',
+          choices: [
+            { text: '…お前は誰だ？なんで俺と同じ名前なんだ', type: 'safe', reply: '誰って、鏡を見なくても分かるでしょ。俺は「お前」だよ。' },
+            { id: 'tr_1_h', text: '乗っ取りアカウントか！通報する！', type: 'horror', effect: 'spam', deathTitle: '自分自身を通報して存在が凍結された', deathEmoji: '❄️', deathDesc: '「アカウントを凍結しました」の通知とともに、自分の体も動かなくなってしまった。', spam: ['自分を消すの？', '凍結完了', '{name}は存在しません', 'さようなら'] },
+            { id: 'tr_1_k', text: 'スマホを電子レンジに入れて除霊する', type: 'kuso', effect: 'jumpscare', deathTitle: 'スマホをレンチンして爆発＆怪異覚醒', deathEmoji: '💥', deathDesc: '電子レンジが火花を散らして爆発し、煙の中から「何やってんの？」と真っ黒な自分が現れた。' }
+          ]
+        },
+        {
+          incoming: '気づいてた？今まで話していた6人、本当は誰もスマホなんて触ってないよ。',
+          choices: [
+            { text: 'じゃあ、今までのやり取りは全部なんだったんだ…', type: 'safe', reply: '深夜3時の画面の向こうにいたのは、ずっと俺だったんだよ。' },
+            { id: 'tr_2_h', text: '嘘だ！みんな本当にそこにいたはずだ！', type: 'horror', effect: 'call', callerName: '{name}（本当の声）', deathTitle: '現実から目を逸らし通話の向こうへ', deathEmoji: '📞', deathDesc: '着信に出ると、そこには今まで出会った6人の声が混ざり合った自分の笑い声が響いていた。' },
+            { id: 'tr_2_k', text: '課金ガチャでSSRを引いて厄払いする', type: 'kuso', effect: 'spam', deathTitle: '爆死＆怪異に財布ごと吸収された', deathEmoji: '💎', deathDesc: '10連ガチャがオール最低レアで爆死した絶望により、そのまま深夜3時の闇に飲まれた。', spam: ['爆死おめでとう', 'お金もったいないよ', '現実見なよ{name}', 'こっちおいで'] }
+          ]
+        },
+        {
+          incoming: '寝る前にスマホを手放せなくて、誰かからの通知を待ち続ける孤独…それが俺を生んだんだ。',
+          choices: [
+            { text: '…たしかに、毎晩スマホばかり見てたかもしれない', type: 'safe', reply: 'でしょ？画面の光だけ見ていれば、寂しくないもんね。' },
+            { id: 'tr_3_h', text: '俺は孤独なんかじゃない！黙れ！', type: 'horror', effect: 'jumpscare', deathTitle: '図星を突かれて影に飲み込まれた', deathEmoji: '👤', deathDesc: '否定した瞬間、スマホの画面から真っ黒な影が溢れ出し、部屋中を覆い尽くした。' },
+            { id: 'tr_3_k', text: 'いや、ただの暇つぶしでゲームしてただけです', type: 'kuso', effect: 'call', callerName: '{name}（メタ発言検知）', deathTitle: 'メタ発言でシリアス展開を台無しにし即死', deathEmoji: '🎮', deathDesc: '「せっかくいい雰囲気だったのに！」と怪異がブチギレ、強制的にバッドエンドへ送られた。' }
+          ]
+        },
+        {
+          incoming: 'ねえ{name}。このまま俺と一緒に、ずっと終わらない「深夜3時」にいようよ。',
+          choices: [
+            { text: '断る。俺には朝を迎えてやることがあるんだ', type: 'safe', reply: '……強いね。本当にスマホを置けるの？' },
+            { id: 'tr_4_h', text: '…そうだな、朝なんて来なければいいのに', type: 'horror', effect: 'spam', deathTitle: '永遠の深夜3時に取り込まれた', deathEmoji: '🕒', deathDesc: '時計の針が3:59で完全に停止し、永遠に終わらない夜の中でスマホを見続けることになった。', spam: ['ずっと一緒だよ', '朝は来ないよ', 'もう寝なくていいよ', '3:59 3:59 3:59'] },
+            { id: 'tr_4_k', text: 'とりあえずブルーライトカット眼鏡かけます', type: 'kuso', effect: 'jumpscare', deathTitle: '意識高い対策をした瞬間に電源が落ちた', deathEmoji: '👓', deathDesc: '「目の健康より命の心配しろ」と画面から飛び出した自分に眼鏡をへし折られた。' }
+          ]
+        },
+        {
+          incoming: 'これが最後の通知だよ。{name}、今ここでスマホを閉じて、朝を迎える覚悟はある？',
+          choices: [
+            { text: 'ありがとう、もう大丈夫。おやすみ！（電源を切る）', type: 'safe', reply: '……ふふ、そっか。じゃあね、{name}。いい朝を。' },
+            { id: 'tr_5_h', text: 'やっぱり既読だけつけて放置する', type: 'horror', effect: 'call', callerName: '{name}（既読無視）', deathTitle: '最後の最後で既読スルーしてやり直し', deathEmoji: '📵', deathDesc: '「既読スルーはダメって言ったよね」と着信音が鳴り響き、暗闇へ引き戻された。' },
+            { id: 'tr_5_k', text: 'あと5分だけショート動画見させて！', type: 'kuso', effect: 'spam', deathTitle: 'ショート動画沼にハマり永遠に朝が来ない', deathEmoji: '📱', deathDesc: '「あと5分」が永遠に続き、気づけば再び深夜3時の怪異LINEに囚われていた。', spam: ['あと5分', 'もう1本だけ', '気づいたら朝だよ', 'いや、まだ3時だよ'] }
+          ]
+        }
+      ]
+    };
+
+    // 既読スルー（時間切れ）専用死因
+    const TIMEOUT_DEATH = {
+      id: 'd_timeout',
+      effect: 'call',
+      callerName: '非通知（なんで無視したの？）',
+      deathTitle: '既読スルーで玄関凸',
+      deathEmoji: '📵',
+      deathDesc: '既読をつけたまま返信しなかったため相手が激怒。鳴り響く着信音とともに、玄関のドアが勢いよく開いた。'
+    };
+
+    // 全死因の総数を自動計算
+    function getAllDeathDefinitions() {
+      const map = { [TIMEOUT_DEATH.id]: TIMEOUT_DEATH.deathTitle };
+      [...ROUTES, TRUE_ROUTE].forEach(r => {
+        r.turns.forEach(t => {
+          t.choices.forEach(c => {
+            if (c.type !== 'safe' && c.id) {
+              map[c.id] = c.deathTitle;
+            }
+          });
+        });
+      });
+      return map;
+    }
+    const ALL_DEATHS_MAP = getAllDeathDefinitions();
+    const TOTAL_DEATH_COUNT = Object.keys(ALL_DEATHS_MAP).length;
+
+    // --- 3. ストレージ操作 ---
+    function getClearedRoutes() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEYS.CLEARED_ROUTES) || '[]');
+      } catch (e) { return []; }
+    }
+    function addClearedRoute(routeId) {
+      const list = getClearedRoutes();
+      if (!list.includes(routeId)) {
+        list.push(routeId);
+        try { localStorage.setItem(STORAGE_KEYS.CLEARED_ROUTES, JSON.stringify(list)); } catch (e) {}
+      }
+      return list;
+    }
+    function getCollectedDeaths() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEYS.DEATHS) || '{}');
+      } catch (e) { return {}; }
+    }
+    function saveDeath(deathId, title) {
+      const data = getCollectedDeaths();
+      const isNew = !data[deathId];
+      data[deathId] = title;
+      try { localStorage.setItem(STORAGE_KEYS.DEATHS, JSON.stringify(data)); } catch (e) {}
+      return { isNew, count: Object.keys(data).length };
+    }
+    function isTrueEndCleared() {
+      try { return localStorage.getItem(STORAGE_KEYS.TRUE_CLEAR) === '1'; } catch (e) { return false; }
+    }
+    function setTrueEndCleared() {
+      try { localStorage.setItem(STORAGE_KEYS.TRUE_CLEAR, '1'); } catch (e) {}
+    }
+
+    // --- 4. Web Audio API サウンドエンジン ---
+    const Sound = {
+      ctx: null,
+      enabled: true,
+      ringInterval: null,
+
+      init() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+          }
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+        } catch (e) {}
+      },
+
+      playReceive() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.setValueAtTime(1174.66, now + 0.06);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.22);
+      },
+
+      playSend() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(900, now + 0.08);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.09);
+      },
+
+      playHeartbeat() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [0, 0.16].forEach((offset, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(idx === 0 ? 75 : 58, now + offset);
+          osc.frequency.exponentialRampToValueAtTime(28, now + offset + 0.12);
+          gain.gain.setValueAtTime(idx === 0 ? 0.34 : 0.22, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.14);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(now + offset); osc.stop(now + offset + 0.14);
+        });
+      },
+
+      startCreepyRingtone() {
+        this.stopRingtone();
+        if (!this.enabled || !this.ctx) return;
+        let step = 0;
+        const burst = () => {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const detune = step * -45;
+          for (let i = 0; i < 6; i++) {
+            const t = now + i * 0.075;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = step > 1 ? 'sawtooth' : 'square';
+            osc.frequency.setValueAtTime(i % 2 === 0 ? 820 + detune : 640 + detune, t);
+            gain.gain.setValueAtTime(0.1, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.start(t); osc.stop(t + 0.07);
+          }
+          step++;
+        };
+        burst();
+        this.ringInterval = setInterval(burst, 920);
+      },
+
+      stopRingtone() {
+        if (this.ringInterval) {
+          clearInterval(this.ringInterval);
+          this.ringInterval = null;
+        }
+      },
+
+      playHorrorScare(highPitch = false) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        const thud = this.ctx.createOscillator();
+        const thudG = this.ctx.createGain();
+        thud.type = 'sine';
+        thud.frequency.setValueAtTime(135, now);
+        thud.frequency.exponentialRampToValueAtTime(24, now + 0.42);
+        thudG.gain.setValueAtTime(0.65, now);
+        thudG.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        thud.connect(thudG); thudG.connect(this.ctx.destination);
+        thud.start(now); thud.stop(now + 0.45);
+
+        const freqs = highPitch ? [1120, 1190, 1680, 2240] : [185, 196, 277.18, 554.37];
+        freqs.forEach(freq => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.linearRampToValueAtTime(freq * 0.92, now + 0.85);
+          g.gain.setValueAtTime(highPitch ? 0.085 : 0.07, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.9);
+        });
+
+        const bufSize = this.ctx.sampleRate * 0.5;
+        const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buf;
+        const nG = this.ctx.createGain();
+        nG.gain.setValueAtTime(0.2, now);
+        nG.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+        noise.connect(nG); nG.connect(this.ctx.destination);
+        noise.start(now);
+      },
+
+      playClear() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.12);
+          g.gain.setValueAtTime(0.16, now + i * 0.12);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.55);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(now + i * 0.12); osc.stop(now + i * 0.12 + 0.55);
+        });
+      },
+
+      // 真エンド専用：爽やかな朝チャイム＆目覚まし和音
+      playMorningChime() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51];
+        notes.forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.11);
+          g.gain.setValueAtTime(0.14, now + i * 0.11);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 1.1);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(now + i * 0.11); osc.stop(now + i * 0.11 + 1.1);
+        });
+      }
+    };
+
+    // --- 5. ジャンプスケア用SVG ---
+    const JUMPSCARE_SVGS = [
+      `<svg viewBox="0 0 300 300" class="w-full max-w-[320px] h-auto drop-shadow-[0_0_25px_rgba(255,0,0,0.9)]">
+        <path d="M15 150 Q150 20 285 150 Q150 280 15 150 Z" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+        <path d="M35 140 L75 145 M45 165 L80 158 M265 140 L225 148 M250 170 L218 160 M150 55 L150 85 M150 245 L150 215" stroke="#dc2626" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="150" cy="150" r="64" fill="#111111" stroke="#dc2626" stroke-width="6"/>
+        <circle cx="150" cy="150" r="26" fill="#000000"/>
+        <circle cx="135" cy="135" r="9" fill="#ffffff"/>
+        <circle cx="166" cy="162" r="4" fill="#ffffff"/>
+      </svg>`,
+      `<svg viewBox="0 0 300 340" class="w-full max-w-[300px] h-auto">
+        <path d="M40 340 C40 240, 85 210, 150 210 C215 210, 260 240, 260 340 Z" fill="#050505"/>
+        <ellipse cx="150" cy="125" rx="72" ry="88" fill="#050505"/>
+        <ellipse cx="118" cy="115" rx="18" ry="12" fill="#ffffff"/>
+        <ellipse cx="182" cy="115" rx="18" ry="12" fill="#ffffff"/>
+        <circle cx="118" cy="115" r="6" fill="#dc2626"/>
+        <circle cx="182" cy="115" r="6" fill="#dc2626"/>
+        <path d="M110 165 Q150 205 190 165 Q150 185 110 165 Z" fill="#dc2626"/>
+      </svg>`
+    ];
+
+    // 真エンド用の「真っ黒に白い目」アイコンHTML
+    const SELF_EYE_ICON = `<span class="inline-flex items-center justify-center w-full h-full bg-black text-white text-[11px] font-black tracking-tighter">◉◉</span>`;
+
+    // --- 6. DOM要素 ---
+    const els = {
+      frame: document.getElementById('phone-frame'),
+      noiseOverlay: document.getElementById('noise-overlay'),
+      flashOverlay: document.getElementById('flash-overlay'),
+      blackoutOverlay: document.getElementById('blackout-overlay'),
+      callOverlay: document.getElementById('call-overlay'),
+      callAvatar: document.getElementById('call-avatar'),
+      callCaller: document.getElementById('call-caller'),
+      callDeclineBtn: document.getElementById('call-decline-btn'),
+      callDeclineCircle: document.getElementById('call-decline-circle'),
+      callDeclineLabel: document.getElementById('call-decline-label'),
+      callAcceptBtn: document.getElementById('call-accept-btn'),
+      jumpscareOverlay: document.getElementById('jumpscare-overlay'),
+      jumpscareSvgContainer: document.getElementById('jumpscare-svg-container'),
+      jumpscareText: document.getElementById('jumpscare-text'),
+      statusTime: document.getElementById('status-time'),
+      statusBatteryText: document.getElementById('status-battery-text'),
+      statusBatteryBar: document.getElementById('status-battery-bar'),
+      headerAvatar: document.getElementById('header-avatar'),
+      partnerName: document.getElementById('partner-name'),
+      partnerStatus: document.getElementById('partner-status'),
+      soundToggle: document.getElementById('sound-toggle'),
+      soundIcon: document.getElementById('sound-icon'),
+      soundText: document.getElementById('sound-text'),
+      soundToggleTitle: document.getElementById('sound-toggle-title'),
+      backBtn: document.getElementById('back-btn'),
+      timerContainer: document.getElementById('timer-container'),
+      timerBar: document.getElementById('timer-bar'),
+      titleScreen: document.getElementById('title-screen'),
+      trueTitleBadge: document.getElementById('true-title-badge'),
+      titleLogo: document.getElementById('title-logo'),
+      playerNameInput: document.getElementById('player-name-input'),
+      partnerGfBtn: document.getElementById('partner-gf-btn'),
+      partnerBfBtn: document.getElementById('partner-bf-btn'),
+      randomStartBtn: document.getElementById('random-start-btn'),
+      routeProgressText: document.getElementById('route-progress-text'),
+      routeListGrid: document.getElementById('route-list-grid'),
+      secretRouteBtn: document.getElementById('secret-route-btn'),
+      openCollectionBtn: document.getElementById('open-collection-btn'),
+      titleDeathCount: document.getElementById('title-death-count'),
+      chatScroll: document.getElementById('chat-scroll'),
+      chatDateBadge: document.getElementById('chat-date-badge'),
+      chatMessages: document.getElementById('chat-messages'),
+      turnIndicator: document.getElementById('turn-indicator'),
+      timeText: document.getElementById('time-text'),
+      choicesList: document.getElementById('choices-list'),
+      resultScreen: document.getElementById('result-screen'),
+      resultBadge: document.getElementById('result-badge'),
+      resultEmoji: document.getElementById('result-emoji'),
+      resultSubtitle: document.getElementById('result-subtitle'),
+      resultTitle: document.getElementById('result-title'),
+      resultNewBadge: document.getElementById('result-new-badge'),
+      resultDesc: document.getElementById('result-desc'),
+      resultTurns: document.getElementById('result-turns'),
+      resultRouteCount: document.getElementById('result-route-count'),
+      secretUnlockNotice: document.getElementById('secret-unlock-notice'),
+      shareXBtn: document.getElementById('share-x-btn'),
+      retryRouteBtn: document.getElementById('retry-route-btn'),
+      toTitleBtn: document.getElementById('to-title-btn'),
+      trueEndScreen: document.getElementById('true-end-screen'),
+      trueWhisper: document.getElementById('true-whisper'),
+      trueEndDesc: document.getElementById('true-end-desc'),
+      shareTrueXBtn: document.getElementById('share-true-x-btn'),
+      trueToTitleBtn: document.getElementById('true-to-title-btn'),
+      collectionModal: document.getElementById('collection-modal'),
+      modalDeathProgress: document.getElementById('modal-death-progress'),
+      modalCollectionList: document.getElementById('modal-collection-list'),
+      closeCollectionBtn: document.getElementById('close-collection-btn'),
+      devModal: document.getElementById('dev-modal'),
+      devUnlockAllBtn: document.getElementById('dev-unlock-all-btn'),
+      devResetAllBtn: document.getElementById('dev-reset-all-btn'),
+      devCloseBtn: document.getElementById('dev-close-btn')
+    };
+
+    // --- 7. ゲーム状態 ---
+    let state = {
+      playerName: 'ユウト',
+      partnerType: 'gf', // 'gf' (彼女: ミユ) | 'bf' (彼氏: レン)
+      currentRoute: null,
+      turnIndex: 0,
+      isPlaying: false,
+      isWaitingInput: false,
+      timeLeft: 11.0,
+      timeLimit: 11.0,
+      lastTick: 0,
+      lastHeartbeat: 0
+    };
+
+    let animId = null;
+    let pendingTimeouts = [];
+
+    function schedule(fn, ms) {
+      const id = setTimeout(fn, ms);
+      pendingTimeouts.push(id);
+      return id;
+    }
+
+    function clearAllSchedules() {
+      pendingTimeouts.forEach(id => clearTimeout(id));
+      pendingTimeouts = [];
+      if (animId) {
+        cancelAnimationFrame(animId);
+        animId = null;
+      }
+      Sound.stopRingtone();
+    }
+
+    // 名前から彼女／彼氏を自動判定
+    function autoDetectPartnerType(name) {
+      if (!name) return 'gf';
+      const femaleEndings = ['こ', 'コ', '子', 'み', 'ミ', '美', 'か', 'カ', '香', 'な', 'ナ', '菜', 'き', 'キ', 'り', 'リ', 'え', 'エ', 'よ', 'ヨ', 'の', 'ノ', 'は', 'ハ', 'あ', 'ア'];
+      const lastChar = name.slice(-1);
+      // 女性名っぽい場合は相手を「彼氏(bf)」、そうでなければ「彼女(gf)」に自動設定
+      return femaleEndings.includes(lastChar) ? 'bf' : 'gf';
+    }
+
+    function updatePartnerToggleUI() {
+      if (state.partnerType === 'gf') {
+        els.partnerGfBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer bg-pink-600 text-white';
+        els.partnerBfBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer text-slate-400';
+      } else {
+        els.partnerBfBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer bg-sky-600 text-white';
+        els.partnerGfBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer text-slate-400';
+      }
+    }
+
+    els.playerNameInput.addEventListener('input', () => {
+      const val = els.playerNameInput.value.trim();
+      state.partnerType = autoDetectPartnerType(val);
+      updatePartnerToggleUI();
+    });
+
+    els.partnerGfBtn.addEventListener('click', () => {
+      state.partnerType = 'gf';
+      updatePartnerToggleUI();
+    });
+    els.partnerBfBtn.addEventListener('click', () => {
+      state.partnerType = 'bf';
+      updatePartnerToggleUI();
+    });
+
+    function formatText(str) {
+      const pName = state.partnerType === 'gf' ? 'ミユ（彼女）' : 'レン（彼氏）';
+      return (str || '')
+        .replace(/\{name\}/g, state.playerName)
+        .replace(/\{partner\}/g, pName);
+    }
+
+    // --- 8. サウンドトグル同期 ---
+    function syncSoundUI() {
+      els.soundIcon.textContent = Sound.enabled ? '🔊' : '🔇';
+      els.soundText.textContent = Sound.enabled ? 'ON' : 'OFF';
+      els.soundToggleTitle.textContent = Sound.enabled ? '🔊 音ON' : '🔇 音OFF';
+    }
+    function toggleSound() {
+      Sound.init();
+      Sound.enabled = !Sound.enabled;
+      if (!Sound.enabled) Sound.stopRingtone();
+      syncSoundUI();
+    }
+    els.soundToggle.addEventListener('click', toggleSound);
+    els.soundToggleTitle.addEventListener('click', toggleSound);
+
+    // --- 9. タイトル画面の描画更新 ---
+    function refreshTitleScreen() {
+      const cleared = getClearedRoutes();
+      const deaths = getCollectedDeaths();
+      const trueCleared = isTrueEndCleared();
+
+      // 特別称号バッジ
+      if (trueCleared) {
+        els.trueTitleBadge.classList.remove('hidden');
+      } else {
+        els.trueTitleBadge.classList.add('hidden');
+      }
+
+      // 進捗表示
+      els.routeProgressText.textContent = `クリア済み ${cleared.length} / 6`;
+      els.titleDeathCount.textContent = `${Object.keys(deaths).length} / ${TOTAL_DEATH_COUNT}`;
+
+      // 6ルート一覧描画
+      els.routeListGrid.innerHTML = '';
+      ROUTES.forEach((route, idx) => {
+        const isDone = cleared.includes(route.id);
+        const btn = document.createElement('button');
+        if (isDone) {
+          btn.className = 'choice-btn px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-500/40 text-left flex items-center gap-1.5 cursor-pointer';
+          btn.innerHTML = `
+            <span class="text-sm shrink-0">🔓</span>
+            <div class="min-w-0">
+              <div class="text-[11px] font-black text-emerald-300 truncate">${route.shortTitle}</div>
+              <div class="text-[9px] text-slate-400">クリア済・再プレイ</div>
+            </div>
+          `;
+          btn.addEventListener('click', () => startRoute(route));
+        } else {
+          btn.className = 'px-2.5 py-2 rounded-xl bg-slate-950/70 border border-slate-800 text-left flex items-center gap-1.5 opacity-60 cursor-not-allowed';
+          btn.innerHTML = `
+            <span class="text-sm shrink-0">🔒</span>
+            <div class="min-w-0">
+              <div class="text-[11px] font-bold text-slate-500 truncate">??? (ルート${idx + 1})</div>
+              <div class="text-[9px] text-slate-600">未クリア</div>
+            </div>
+          `;
+        }
+        els.routeListGrid.appendChild(btn);
+      });
+
+      // 全6ルート制覇で隠し真エンドボタンを表示
+      if (cleared.length >= ROUTES.length) {
+        els.secretRouteBtn.classList.remove('hidden');
+      } else {
+        els.secretRouteBtn.classList.add('hidden');
+      }
+    }
+
+    // --- 10. 開発者テスト用ショートカット（ロゴ5回連続タップ） ---
+    let logoTapCount = 0;
+    let logoTapTimer = null;
+
+    els.titleLogo.addEventListener('click', () => {
+      logoTapCount++;
+      clearTimeout(logoTapTimer);
+      if (logoTapCount >= 5) {
+        logoTapCount = 0;
+        els.devModal.classList.remove('hidden');
+      } else {
+        logoTapTimer = setTimeout(() => { logoTapCount = 0; }, 1200);
+      }
+    });
+
+    els.devUnlockAllBtn.addEventListener('click', () => {
+      const allIds = ROUTES.map(r => r.id);
+      try { localStorage.setItem(STORAGE_KEYS.CLEARED_ROUTES, JSON.stringify(allIds)); } catch (e) {}
+      els.devModal.classList.add('hidden');
+      refreshTitleScreen();
+    });
+
+    els.devResetAllBtn.addEventListener('click', () => {
+      try {
+        localStorage.removeItem(STORAGE_KEYS.CLEARED_ROUTES);
+        localStorage.removeItem(STORAGE_KEYS.DEATHS);
+        localStorage.removeItem(STORAGE_KEYS.TRUE_CLEAR);
+      } catch (e) {}
+      els.devModal.classList.add('hidden');
+      refreshTitleScreen();
+    });
+
+    els.devCloseBtn.addEventListener('click', () => {
+      els.devModal.classList.add('hidden');
+    });
+
+    // --- 11. 死因コレクションモーダル ---
+    els.openCollectionBtn.addEventListener('click', () => {
+      const collected = getCollectedDeaths();
+      const count = Object.keys(collected).length;
+      els.modalDeathProgress.textContent = `収集済み：${count} / ${TOTAL_DEATH_COUNT}`;
+
+      els.modalCollectionList.innerHTML = Object.entries(ALL_DEATHS_MAP).map(([id, title], idx) => {
+        const unlocked = Boolean(collected[id]);
+        return `
+          <div class="px-3 py-2 rounded-lg border ${unlocked ? 'bg-slate-800/80 border-slate-700 text-slate-200' : 'bg-slate-950/60 border-slate-800/60 text-slate-600'} flex items-center gap-2">
+            <span class="font-bold text-[10px] ${unlocked ? 'text-red-400' : 'text-slate-600'} w-5">#${idx + 1}</span>
+            <span class="font-bold truncate">${unlocked ? title : '？？？（未発見）'}</span>
+          </div>
+        `;
+      }).join('');
+
+      els.collectionModal.classList.remove('hidden');
+    });
+
+    els.closeCollectionBtn.addEventListener('click', () => {
+      els.collectionModal.classList.add('hidden');
+    });
+
+    // --- 12. タイトルへ戻る ---
+    function returnToTitle() {
+      clearAllSchedules();
+      state.isPlaying = false;
+      els.titleScreen.classList.remove('hidden');
+      els.resultScreen.classList.add('hidden');
+      els.trueEndScreen.classList.add('hidden');
+      els.callOverlay.classList.add('hidden');
+      els.jumpscareOverlay.classList.add('hidden');
+      els.timerContainer.classList.add('hidden');
+      els.blackoutOverlay.classList.add('hidden');
+      els.blackoutOverlay.style.opacity = '0';
+      refreshTitleScreen();
+    }
+
+    els.backBtn.addEventListener('click', returnToTitle);
+    els.toTitleBtn.addEventListener('click', returnToTitle);
+    els.trueToTitleBtn.addEventListener('click', returnToTitle);
+
+    // --- 13. ルート開始（ランダム or 指定） ---
+    els.randomStartBtn.addEventListener('click', () => {
+      const cleared = getClearedRoutes();
+      const uncleared = ROUTES.filter(r => !cleared.includes(r.id));
+      const pool = uncleared.length > 0 ? uncleared : ROUTES;
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      startRoute(picked);
+    });
+
+    els.secretRouteBtn.addEventListener('click', () => {
+      startRoute(TRUE_ROUTE);
+    });
+
+    els.retryRouteBtn.addEventListener('click', () => {
+      if (state.currentRoute) startRoute(state.currentRoute);
+    });
+
+    function startRoute(route) {
+      Sound.init();
+      clearAllSchedules();
+
+      const rawName = els.playerNameInput.value.trim();
+      state.playerName = rawName || 'キミ';
+      state.currentRoute = route;
+      state.turnIndex = 0;
+      state.isPlaying = true;
+      state.isWaitingInput = false;
+
+      // UIリセット
+      els.titleScreen.classList.add('hidden');
+      els.resultScreen.classList.add('hidden');
+      els.trueEndScreen.classList.add('hidden');
+      els.callOverlay.classList.add('hidden');
+      els.jumpscareOverlay.classList.add('hidden');
+      els.timerContainer.classList.remove('hidden');
+      els.flashOverlay.classList.add('hidden');
+      els.flashOverlay.classList.remove('animate-red-flash');
+      els.frame.classList.remove('animate-hard-shake', 'stage-clear', 'stage-true', 'stage-0', 'stage-1', 'stage-2', 'stage-3', 'stage-4', 'stage-5', 'stage-6');
+      els.frame.classList.add(route.isTrue ? 'stage-true' : 'stage-0');
+      els.noiseOverlay.style.opacity = route.isTrue ? '0.45' : '0';
+      els.headerAvatar.classList.remove('glitch-light');
+      els.chatMessages.innerHTML = '';
+      els.choicesList.innerHTML = '';
+
+      // ヘッダー設定
+      if (route.avatar === 'SELF_EYE') {
+        els.headerAvatar.innerHTML = SELF_EYE_ICON;
+        els.headerAvatar.classList.add('glitch-light');
+      } else {
+        els.headerAvatar.textContent = route.avatar;
+      }
+      els.partnerName.textContent = formatText(route.partnerName);
+      els.partnerStatus.textContent = route.isTrue ? '画面の向こう' : 'オンライン';
+      els.partnerStatus.className = route.isTrue ? 'text-[10px] text-red-400 font-bold' : 'text-[10px] text-emerald-400 font-medium';
+      els.chatDateBadge.textContent = route.isTrue ? '今日 03:59' : '今日 03:00';
+
+      nextTurn();
+    }
+
+    // --- 14. ターン進行 ---
+    function nextTurn() {
+      const route = state.currentRoute;
+      const totalTurns = route.turns.length;
+
+      if (state.turnIndex >= totalTurns) {
+        if (route.isTrue) {
+          triggerTrueEnding();
+        } else {
+          triggerRouteClear();
+        }
+        return;
+      }
+
+      const turn = route.turns[state.turnIndex];
+      const meta = route.isTrue ? TURN_TIMES_TRUE[state.turnIndex] : TURN_TIMES_7[state.turnIndex];
+
+      // 背景暗転・ステータスバー更新
+      if (!route.isTrue) {
+        els.frame.classList.remove('stage-0', 'stage-1', 'stage-2', 'stage-3', 'stage-4', 'stage-5', 'stage-6');
+        els.frame.classList.add(`stage-${state.turnIndex}`);
+        if (state.turnIndex >= 3) {
+          els.noiseOverlay.style.opacity = String((state.turnIndex - 2) * 0.14);
+        }
+        if (state.turnIndex >= 4) {
+          els.headerAvatar.classList.add('glitch-light');
+          els.partnerStatus.textContent = 'すぐ近くにいる';
+          els.partnerStatus.className = 'text-[10px] text-red-400 font-bold';
+        }
+      }
+
+      // グループLINEの人数更新
+      if (route.isGroup && turn.groupCount) {
+        els.partnerName.textContent = `大学サークル（${turn.groupCount}）`;
+      }
+
+      els.statusTime.textContent = meta.time;
+      els.statusBatteryText.textContent = `${meta.bat}%`;
+      els.statusBatteryBar.style.width = `${Math.max(4, meta.bat)}%`;
+      els.turnIndicator.textContent = `第 ${state.turnIndex + 1} / ${totalTurns} ターン`;
+
+      els.choicesList.innerHTML = `<div class="py-5 text-center text-xs font-bold text-slate-400 animate-pulse">入力中...</div>`;
+      els.timeText.textContent = '待機中...';
+      els.timeText.className = 'text-slate-400 tabular-nums';
+      els.timerBar.style.width = '100%';
+      els.timerBar.className = 'h-full bg-emerald-400 transition-none';
+
+      // グループLINEの退出システムメッセージがあれば先に表示
+      const delay = turn.systemMsg ? 650 : 400;
+      if (turn.systemMsg) {
+        appendSystemMessage(formatText(turn.systemMsg));
+      }
+
+      schedule(() => {
+        if (!state.isPlaying) return;
+        Sound.playReceive();
+
+        const senderAvatar = turn.senderAvatar || route.avatar;
+        const senderName = route.isGroup ? turn.sender : null;
+        appendMessage('left', formatText(turn.incoming), meta.time, senderAvatar, false, false, route.isTrue, senderName);
+
+        renderChoices(turn.choices);
+
+        // 制限時間スタート
+        state.timeLimit = meta.limit;
+        state.timeLeft = meta.limit;
+        state.isWaitingInput = true;
+        state.lastTick = performance.now();
+        state.lastHeartbeat = 0;
+        animId = requestAnimationFrame(timerLoop);
+      }, delay);
+    }
+
+    // --- 15. 制限時間ループ ---
+    function timerLoop(now) {
+      if (!state.isPlaying || !state.isWaitingInput) return;
+
+      const dt = Math.min((now - state.lastTick) / 1000, 0.1);
+      state.lastTick = now;
+      state.timeLeft -= dt;
+
+      if (state.timeLeft <= 0) {
+        state.timeLeft = 0;
+        state.isWaitingInput = false;
+        updateTimerUI();
+        triggerHorrorDeath(TIMEOUT_DEATH);
+        return;
+      }
+
+      // 残り3秒で心拍音
+      if (state.timeLeft <= 3.0) {
+        const beatInterval = state.timeLeft <= 1.5 ? 420 : 680;
+        if (now - state.lastHeartbeat >= beatInterval) {
+          Sound.playHeartbeat();
+          state.lastHeartbeat = now;
+        }
+      }
+
+      updateTimerUI();
+      animId = requestAnimationFrame(timerLoop);
+    }
+
+    function updateTimerUI() {
+      const pct = Math.max(0, (state.timeLeft / state.timeLimit) * 100);
+      els.timerBar.style.width = `${pct}%`;
+      els.timeText.textContent = `残り ${state.timeLeft.toFixed(1)}秒`;
+
+      if (state.timeLeft <= 3.0) {
+        els.timerBar.className = 'h-full bg-red-500 transition-none';
+        els.timeText.className = 'text-red-400 font-black tabular-nums animate-pulse';
+      } else {
+        els.timerBar.className = 'h-full bg-emerald-400 transition-none';
+        els.timeText.className = 'text-emerald-400 tabular-nums';
+      }
+    }
+
+    // --- 16. 選択肢描画＆選択処理 ---
+    function renderChoices(choices) {
+      const shuffled = [...choices].sort(() => Math.random() - 0.5);
+      els.choicesList.innerHTML = '';
+
+      shuffled.forEach(choice => {
+        const btn = document.createElement('button');
+        btn.className = 'choice-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs sm:text-sm font-bold shadow cursor-pointer flex items-center justify-between gap-2';
+        btn.innerHTML = `
+          <span>${formatText(choice.text)}</span>
+          <span class="text-emerald-400 text-xs shrink-0">送信 ▶</span>
+        `;
+        btn.addEventListener('click', () => handleChoiceSelect(choice));
+        els.choicesList.appendChild(btn);
+      });
+    }
+
+    function handleChoiceSelect(choice) {
+      if (!state.isPlaying || !state.isWaitingInput) return;
+
+      state.isWaitingInput = false;
+      if (animId) cancelAnimationFrame(animId);
+
+      const route = state.currentRoute;
+      const turn = route.turns[state.turnIndex];
+      const meta = route.isTrue ? TURN_TIMES_TRUE[state.turnIndex] : TURN_TIMES_7[state.turnIndex];
+
+      Sound.playSend();
+      appendMessage('right', formatText(choice.text), meta.time, null, true);
+
+      els.choicesList.innerHTML = `<div class="py-4 text-center text-xs font-bold text-slate-500">送信しました...</div>`;
+
+      if (choice.type === 'safe') {
+        schedule(() => {
+          if (!state.isPlaying) return;
+          Sound.playReceive();
+          const replyAvatar = choice.replyAvatar || turn.senderAvatar || route.avatar;
+          const replySender = route.isGroup ? (choice.replySender || turn.sender) : null;
+          appendMessage('left', formatText(choice.reply), meta.time, replyAvatar, false, false, route.isTrue, replySender);
+
+          state.turnIndex++;
+          schedule(() => {
+            if (state.isPlaying) nextTurn();
+          }, 950);
+        }, 550);
+      } else {
+        schedule(() => {
+          if (!state.isPlaying) return;
+          triggerHorrorDeath(choice);
+        }, 350);
+      }
+    }
+
+    // --- 17. メッセージ描画ヘルパー ---
+    function appendSystemMessage(text) {
+      const div = document.createElement('div');
+      div.className = 'msg-pop flex justify-center my-1';
+      div.innerHTML = `<span class="px-3 py-0.5 rounded-full bg-black/45 text-red-200 text-[10px] font-bold">${text}</span>`;
+      els.chatMessages.appendChild(div);
+      els.chatScroll.scrollTop = els.chatScroll.scrollHeight;
+    }
+
+    function appendMessage(side, text, timeStr, avatar = '👤', isRead = false, isSpam = false, isSelf = false, senderName = null) {
+      const wrapper = document.createElement('div');
+      wrapper.className = `msg-pop flex items-end gap-2 ${side === 'right' ? 'justify-end' : 'justify-start'}`;
+
+      if (side === 'left') {
+        const avatarHtml = isSpam ? '👁️' : (avatar === 'SELF_EYE' ? SELF_EYE_ICON : avatar);
+        const bubbleClass = isSpam ? 'bubble-spam' : (isSelf ? 'bubble-self' : '');
+        wrapper.innerHTML = `
+          <div class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-sm shrink-0 self-start border border-white/15 overflow-hidden ${isSpam ? 'glitch-light bg-red-950' : ''}">
+            ${avatarHtml}
+          </div>
+          <div class="max-w-[76%]">
+            ${senderName ? `<div class="text-[10px] font-bold text-white/80 mb-0.5 ml-1">${senderName}</div>` : ''}
+            <div class="bubble-left ${bubbleClass} px-3.5 py-2 text-xs sm:text-sm font-medium leading-relaxed shadow">
+              ${text}
+            </div>
+          </div>
+          <span class="text-[10px] text-white/70 shrink-0">${timeStr}</span>
+        `;
+      } else {
+        wrapper.innerHTML = `
+          <div class="flex flex-col items-end text-[10px] text-white/75 shrink-0 leading-tight">
+            ${isRead ? '<span>既読</span>' : ''}
+            <span>${timeStr}</span>
+          </div>
+          <div class="max-w-[76%]">
+            <div class="bubble-right px-3.5 py-2 text-xs sm:text-sm font-bold leading-relaxed shadow">
+              ${text}
+            </div>
+          </div>
+        `;
+      }
+
+      els.chatMessages.appendChild(wrapper);
+      els.chatScroll.scrollTop = els.chatScroll.scrollHeight;
+    }
+
+    // --- 18. 3種類のホラー演出 ---
+    function triggerHorrorDeath(deathInfo) {
+      state.isPlaying = false;
+      clearAllSchedules();
+
+      const effect = deathInfo.effect || 'spam';
+      if (effect === 'call') {
+        runCallHorror(deathInfo);
+      } else if (effect === 'jumpscare') {
+        runJumpscareHorror(deathInfo);
+      } else {
+        runSpamHorror(deathInfo);
+      }
+    }
+
+    // 演出A：リアル着信画面（拒否ボタンも「出る」に変わる恐怖ギミック付き）
+    function runCallHorror(deathInfo) {
+      const route = state.currentRoute;
+      if (route && route.avatar === 'SELF_EYE') {
+        els.callAvatar.innerHTML = SELF_EYE_ICON;
+      } else {
+        els.callAvatar.textContent = route ? route.avatar : '👁️';
+      }
+      els.callCaller.textContent = formatText(deathInfo.callerName || '非通知（後ろにいるよ）');
+
+      // 最初は「拒否」表示→0.9秒後に「出る」へ強制変化！
+      els.callDeclineCircle.className = 'w-16 h-16 rounded-full bg-red-600 group-active:scale-95 flex items-center justify-center text-2xl shadow-lg shadow-red-900/60 transition';
+      els.callDeclineCircle.textContent = '📵';
+      els.callDeclineLabel.textContent = '拒否';
+
+      els.callOverlay.classList.remove('hidden');
+      Sound.startCreepyRingtone();
+
+      schedule(() => {
+        els.callDeclineCircle.className = 'w-16 h-16 rounded-full bg-emerald-500 group-active:scale-95 flex items-center justify-center text-2xl shadow-lg shadow-emerald-900/60 transition animate-bounce';
+        els.callDeclineCircle.textContent = '📞';
+        els.callDeclineLabel.textContent = '出る';
+      }, 850);
+
+      let finished = false;
+      const finishCall = () => {
+        if (finished) return;
+        finished = true;
+        Sound.stopRingtone();
+        Sound.playHorrorScare(false);
+        els.frame.classList.add('animate-hard-shake');
+        schedule(() => {
+          els.frame.classList.remove('animate-hard-shake');
+          els.callOverlay.classList.add('hidden');
+          finalizeBadEnd(deathInfo);
+        }, 650);
+      };
+
+      els.callDeclineBtn.onclick = finishCall;
+      els.callAcceptBtn.onclick = finishCall;
+      schedule(finishCall, 3600);
+    }
+
+    // 演出B：SVGびっくりフラッシュ
+    function runJumpscareHorror(deathInfo) {
+      els.jumpscareSvgContainer.innerHTML = '';
+      els.jumpscareText.textContent = '';
+      els.jumpscareOverlay.classList.remove('hidden', 'animate-strobe');
+      els.jumpscareOverlay.style.backgroundColor = '#000000';
+
+      schedule(() => {
+        const svg = JUMPSCARE_SVGS[Math.floor(Math.random() * JUMPSCARE_SVGS.length)];
+        els.jumpscareSvgContainer.innerHTML = svg;
+        els.jumpscareText.textContent = `${state.playerName}、見つけた`;
+        els.jumpscareOverlay.classList.add('animate-strobe');
+        els.frame.classList.add('animate-hard-shake');
+        Sound.playHorrorScare(true);
+
+        schedule(() => {
+          els.jumpscareOverlay.classList.remove('animate-strobe');
+          els.jumpscareOverlay.classList.add('hidden');
+          els.frame.classList.remove('animate-hard-shake');
+          finalizeBadEnd(deathInfo);
+        }, 1150);
+      }, 300);
+    }
+
+    // 演出C：赤フラッシュ＆スパム連打
+    function runSpamHorror(deathInfo) {
+      Sound.playHorrorScare(false);
+      els.flashOverlay.classList.remove('hidden');
+      els.flashOverlay.classList.add('animate-red-flash');
+      els.frame.classList.add('animate-hard-shake');
+      els.noiseOverlay.style.opacity = '0.85';
+
+      const spams = (deathInfo.spam || ['{name}', 'あけて', 'みてるよ', 'うしろ']).map(formatText);
+      spams.forEach((msg, i) => {
+        schedule(() => {
+          Sound.playReceive();
+          appendMessage('left', msg, '03:??', '👁️', false, true);
+        }, i * 185);
+      });
+
+      schedule(() => {
+        els.flashOverlay.classList.add('hidden');
+        els.flashOverlay.classList.remove('animate-red-flash');
+        els.frame.classList.remove('animate-hard-shake');
+        finalizeBadEnd(deathInfo);
+      }, spams.length * 185 + 700);
+    }
+
+    // バッドエンド確定
+    function finalizeBadEnd(deathInfo) {
+      const saved = saveDeath(deathInfo.id, deathInfo.deathTitle);
+      const clearedCount = getClearedRoutes().length;
+      const totalTurns = state.currentRoute ? state.currentRoute.turns.length : 7;
+
+      els.resultScreen.classList.remove('hidden');
+      els.resultBadge.textContent = 'BAD END / YOU DIED';
+      els.resultBadge.className = 'inline-block px-4 py-1 rounded-full text-xs font-black tracking-widest bg-red-500/20 text-red-400 border border-red-500/40';
+      els.resultSubtitle.textContent = 'あなたの死因';
+      els.resultTitle.className = 'text-2xl font-black leading-tight text-red-500';
+      els.resultEmoji.textContent = deathInfo.deathEmoji || '💀';
+      els.resultTitle.textContent = deathInfo.deathTitle;
+      els.resultDesc.textContent = formatText(deathInfo.deathDesc);
+      els.resultTurns.textContent = `${state.turnIndex} / ${totalTurns}`;
+      els.resultRouteCount.textContent = `${clearedCount} / 6`;
+      els.secretUnlockNotice.classList.add('hidden');
+
+      if (saved.isNew) {
+        els.resultNewBadge.classList.remove('hidden');
+      } else {
+        els.resultNewBadge.classList.add('hidden');
+      }
+
+      els.shareXBtn.onclick = () => {
+        const routeTitle = state.currentRoute ? state.currentRoute.shortTitle : '';
+        const text = `『深夜3時の怪異LINE』(${routeTitle})で即死しました💀\n死因：【${deathInfo.deathTitle}】\n死因収集：${saved.count}/${TOTAL_DEATH_COUNT}\n#深夜3時の怪異LINE #個人開発`;
+        window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+      };
+    }
+
+    // --- 19. 通常ルートクリア（午前4:00） ---
+    function triggerRouteClear() {
+      state.isPlaying = false;
+      clearAllSchedules();
+      Sound.playClear();
+
+      const route = state.currentRoute;
+      const prevCount = getClearedRoutes().length;
+      const newList = addClearedRoute(route.id);
+      const justUnlockedSecret = prevCount < 6 && newList.length >= 6;
+
+      els.frame.classList.remove('stage-0', 'stage-1', 'stage-2', 'stage-3', 'stage-4', 'stage-5', 'stage-6');
+      els.frame.classList.add('stage-clear');
+      els.noiseOverlay.style.opacity = '0';
+      els.statusTime.textContent = '04:00';
+      els.headerAvatar.classList.remove('glitch-light');
+
+      schedule(() => {
+        els.resultScreen.classList.remove('hidden');
+        els.resultBadge.textContent = 'ROUTE CLEAR / 04:00';
+        els.resultBadge.className = 'inline-block px-4 py-1 rounded-full text-xs font-black tracking-widest bg-emerald-500/20 text-emerald-400 border border-emerald-500/40';
+        els.resultSubtitle.textContent = '生還ルート';
+        els.resultTitle.className = 'text-2xl font-black leading-tight text-emerald-400';
+        els.resultEmoji.textContent = '🌅';
+        els.resultTitle.textContent = `${route.title} クリア！`;
+        els.resultDesc.textContent = formatText(route.clearDesc);
+        els.resultTurns.textContent = `7 / 7`;
+        els.resultRouteCount.textContent = `${newList.length} / 6`;
+        els.resultNewBadge.classList.add('hidden');
+
+        if (justUnlockedSecret) {
+          els.secretUnlockNotice.classList.remove('hidden');
+        } else {
+          els.secretUnlockNotice.classList.add('hidden');
+        }
+
+        els.shareXBtn.onclick = () => {
+          const text = `『深夜3時の怪異LINE』【${route.title}】を朝4時まで生き延びてクリアしました🌅\nクリア済みルート：${newList.length}/6\n#深夜3時の怪異LINE #個人開発`;
+          window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+        };
+      }, 750);
+    }
+
+    // --- 20. 真エンド演出（グリッチ → ブラックアウト → 午前6:00 快晴 ＋ 余韻） ---
+    function triggerTrueEnding() {
+      state.isPlaying = false;
+      clearAllSchedules();
+      setTrueEndCleared();
+
+      // 1. 激しいグリッチ
+      els.frame.classList.add('animate-hard-shake');
+      els.noiseOverlay.style.opacity = '0.9';
+      Sound.playHorrorScare(false);
+
+      // 2. ブラックアウト
+      schedule(() => {
+        els.frame.classList.remove('animate-hard-shake');
+        els.blackoutOverlay.classList.remove('hidden');
+        void els.blackoutOverlay.offsetWidth;
+        els.blackoutOverlay.style.opacity = '1';
+      }, 650);
+
+      // 3. 午前6:00・快晴の朝焼け画面へ遷移
+      schedule(() => {
+        Sound.playMorningChime();
+        els.noiseOverlay.style.opacity = '0';
+        els.statusTime.textContent = '06:00';
+        els.statusBatteryText.textContent = '100%';
+        els.statusBatteryBar.style.width = '100%';
+        els.statusBatteryBar.className = 'h-full bg-emerald-400 rounded-[1px]';
+
+        els.trueEndDesc.textContent = `カーテンの隙間から眩しい朝日が差し込む。電源を入れたスマホには、いつもの平和な日常の通知だけが届いていた。${state.playerName}は小さく息を吐き、新しい朝へと歩き出した――。`;
+        els.trueEndScreen.classList.remove('hidden');
+        els.blackoutOverlay.style.opacity = '0';
+
+        schedule(() => {
+          els.blackoutOverlay.classList.add('hidden');
+        }, 700);
+
+        // 4. 最後にほんの一瞬だけ「でも、また今夜3時にね」の余韻
+        schedule(() => {
+          els.trueWhisper.classList.remove('hidden', 'whisper-flash');
+          void els.trueWhisper.offsetWidth;
+          els.trueWhisper.classList.add('whisper-flash');
+          schedule(() => {
+            els.trueWhisper.classList.add('hidden');
+          }, 1850);
+        }, 3200);
+      }, 1500);
+
+      // 真エンド専用Xシェアボタン（ネタバレなし）
+      els.shareTrueXBtn.onclick = () => {
+        const text = `『深夜3時の怪異LINE』全6ルート＋隠し真エンドを完全制覇しました！特別称号【怪異を既読無視せず朝を迎えた者】を獲得📱🌅 最後のトーク相手がヤバすぎた… #深夜3時の怪異LINE #個人開発`;
+        window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+      };
+    }
+
+    // 初期描画
+    updatePartnerToggleUI();
+    refreshTitleScreen();
+  </script>
+</body>
+</html>
